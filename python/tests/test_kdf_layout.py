@@ -70,14 +70,14 @@ def test_password_limits_inclusive():
 
 
 def test_wipe_zeroes_key_material():
-    keys = kdf.lane_keys(bytes(range(32)), 0)
+    keys = kdf.lane_keys(bytes(range(32)), 1)
     keys.wipe()
     assert keys.enc == bytearray(32) and keys.perm == bytearray(32) and keys.pm == bytearray(32)
 
 
 @pytest.mark.parametrize(("w", "h"), [(16, 16), (17, 19), (97, 61), (64, 64)])
 def test_lanes_partition_all_slots(w, h):
-    n0 = lane_size(0, w, h)
+    n0 = 3 * w * h
     g1 = lane_to_global(1, np.arange(lane_size(1, w, h)))
     g2 = lane_to_global(2, np.arange(lane_size(2, w, h)))
     assert len(g1) + len(g2) == n0
@@ -104,21 +104,29 @@ def test_public_layout_vector(vectors):
 def test_order_skips_public_slots_and_is_distinct():
     w = h = 16  # tiny: many draws collide with S_pub
     s_pub = public_slots(w, h)
-    n = lane_size(0, w, h) - 128
-    order = embedding_order(b"\x07" * 32, 0, w, h, n, s_pub)
+    n = lane_size(1, w, h) - int(np.isin(s_pub, lane_to_global(1, np.arange(384))).sum())
+    order = embedding_order(b"\x07" * 32, 1, w, h, n, s_pub)
     assert len(order) == n
     assert not np.isin(order, s_pub).any()
     assert len(np.unique(order)) == n
     with pytest.raises(ValueError):
-        embedding_order(b"\x07" * 32, 0, w, h, n + 1, s_pub)
+        embedding_order(b"\x07" * 32, 1, w, h, n + 1, s_pub)
 
 
 def test_capacity_formula():
-    assert capacity_bytes(0, 64, 64) == (3 * 4096 - 128) // 8 - 48 == 1472
-    assert capacity(64, 64) == 1472
-    assert capacity(97, 61, deniable=True) == capacity_bytes(2, 97, 61)
+    assert capacity_bytes(2, 64, 64) == (3 * 2048 - 128) // 8 - 48 == 704
+    assert capacity(64, 64) == 704  # per message = lane 2, with or without a decoy
+    assert capacity(97, 61) == capacity_bytes(2, 97, 61)
     assert lane_size(1, 97, 61) == lane_size(2, 97, 61) + 3  # odd pixel count
-    assert capacity(16, 16, deniable=True) == 0  # lane 2 too small: clipped to 0
+    assert capacity(16, 16) == 0  # lane 2 too small: clipped to 0
+    assert capacity(20, 20) == (3 * 200 - 128) // 8 - 48
+
+
+def test_lane_zero_is_reserved():
+    for fn in (lambda: lane_size(0, 64, 64), lambda: kdf.lane_keys(bytes(32), 0),
+               lambda: lane_to_global(0, np.arange(3))):  # fmt: skip
+        with pytest.raises(ValueError):
+            fn()
 
 
 @pytest.mark.parametrize(

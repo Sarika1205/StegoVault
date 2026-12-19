@@ -94,8 +94,8 @@ class LaneKeys:
 
 
 def lane_keys(master: bytes | bytearray, lane: int) -> LaneKeys:
-    if lane not in (0, 1, 2):
-        raise ValueError("lane must be 0, 1 or 2")
+    if lane not in (1, 2):
+        raise ValueError("lane must be 1 or 2 (lane 0 is reserved)")
     tag = bytes([lane])
     return LaneKeys(
         enc=hkdf32(master, INFO_ENC + tag),

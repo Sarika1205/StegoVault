@@ -1,12 +1,15 @@
-"""Payload container (FORMAT.md §5.5).
+"""Payload container (FORMAT.md §5.5, revision 2).
 
 ```
-kind u8 | flags u8 | orig_len u32be | [file: u16be name_len, name, u16be mime_len, mime] | DATA
+kind u8 | flags u8 | orig_len u32be | stored_len u32be
+  | [file: u16be name_len, name, u16be mime_len, mime] | DATA (stored_len) | zero PADDING
 ```
 """
 
 from __future__ import annotations
 
+import re
+import unicodedata
 import zlib
 from dataclasses import dataclass, field
 from typing import Literal
@@ -107,20 +110,74 @@ def encode_payload(p: Payload, compress: Compress = "auto") -> bytes:
         if compress == "always" or len(z) < len(data):
             flags |= FLAG_DEFLATE
             body = z
-    return bytes([kind, flags]) + len(data).to_bytes(4, "big") + meta + body
+    return (
+        bytes([kind, flags])
+        + len(data).to_bytes(4, "big")
+        + len(body).to_bytes(4, "big")
+        + meta
+        + body
+    )
+
+
+PAD_QUANTUM = 256
+
+
+def padded_length(unpadded: int, cap: int) -> int:
+    """``pad(u) = max(256, ceil(u/256)*256)`` capped at ``cap`` (requires ``u <= cap``)."""
+    if unpadded > cap:
+        raise StegoError("TOO_LARGE")
+    q = -(-unpadded // PAD_QUANTUM) * PAD_QUANTUM
+    return min(max(PAD_QUANTUM, q), cap)
+
+
+def pad_to(container: bytes, length: int) -> bytes:
+    if len(container) > length:
+        raise ValueError("container longer than padded length")
+    return container + bytes(length - len(container))
+
+
+_BIDI_AND_INVISIBLE = re.compile(
+    "[\u200b-\u200f\u202a-\u202e\u2060-\u2069\u061c\ufeff\ufff9-\ufffb]"
+)
+_WIN_RESERVED = re.compile(r"^(con|prn|aux|nul|com[0-9\u00b9\u00b2\u00b3]|lpt[0-9\u00b9\u00b2\u00b3]|conin\$|conout\$)(\..*)?$", re.IGNORECASE)
+_WIN_FORBIDDEN = set('<>:"/\\|?*')
+
+
+def safe_filename(name: str | None, default: str = "revealed.bin") -> str:
+    """Reduce an untrusted embedded file name to one safe path component (§5.5).
+
+    Strips directories, control / format / bidi characters and Windows-forbidden
+    characters, trims dots and spaces, defuses Windows-reserved device names and
+    limits the result to 200 UTF-8 bytes. Never returns '', '.', or '..'.
+    """
+    name = unicodedata.normalize("NFC", name or "")
+    name = name.replace("\\", "/").split("/")[-1]
+    name = _BIDI_AND_INVISIBLE.sub("", name)
+    name = "".join(
+        ch
+        for ch in name
+        if ch not in _WIN_FORBIDDEN and unicodedata.category(ch) not in ("Cc", "Cf", "Cs", "Zl", "Zp")
+    )
+    name = name.strip(" .")
+    if _WIN_RESERVED.match(name):
+        name = "_" + name
+    while len(name.encode("utf-8")) > 200:
+        name = name[:-1].rstrip(" .")
+    return name or default
 
 
 def decode_payload(buf: bytes) -> Payload:
     """Parse container bytes; raises :class:`MalformedPayload` on any defect."""
-    if len(buf) < 6:
+    if len(buf) < 10:
         raise MalformedPayload("short")
     kind, flags = buf[0], buf[1]
     orig_len = int.from_bytes(buf[2:6], "big")
+    stored_len = int.from_bytes(buf[6:10], "big")
     if flags & ~FLAG_DEFLATE:
         raise MalformedPayload("reserved flags")
     if orig_len > MAX_DATA:
         raise MalformedPayload("declared length too large")
-    pos = 6
+    pos = 10
     name = mime = None
     if kind == KIND_FILE:
         if len(buf) < pos + 2:
@@ -148,7 +205,11 @@ def decode_payload(buf: bytes) -> Payload:
     elif kind != KIND_TEXT:
         raise MalformedPayload("unknown kind")
 
-    raw = bytes(buf[pos:])
+    if len(buf) - pos < stored_len:
+        raise MalformedPayload("stored length exceeds payload")
+    raw = bytes(buf[pos : pos + stored_len])
+    if any(buf[pos + stored_len :]):
+        raise MalformedPayload("non-zero padding")
     if flags & FLAG_DEFLATE:
         data = inflate_raw(raw, orig_len)
     else:

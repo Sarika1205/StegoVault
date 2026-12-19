@@ -24,21 +24,19 @@ def validate_dimensions(width: int, height: int) -> None:
 
 
 def lane_size(lane: int, width: int, height: int) -> int:
-    """``N_L``: number of carrier slots in lane ``L``."""
+    """``N_L``: number of carrier slots in lane ``L`` (1 or 2; lane 0 is reserved)."""
     px = width * height
-    if lane == 0:
-        return 3 * px
     if lane == 1:
         return 3 * ((px + 1) // 2)
     if lane == 2:
         return 3 * (px // 2)
-    raise ValueError("lane must be 0, 1 or 2")
+    raise ValueError("lane must be 1 or 2")
 
 
 def lane_to_global(lane: int, n: np.ndarray) -> np.ndarray:
     """Map lane-local slot indices to global slot indices (§5.2 table)."""
-    if lane == 0:
-        return n
+    if lane not in (1, 2):
+        raise ValueError("lane must be 1 or 2")
     pix = n // 3
     ch = n - 3 * pix
     if lane == 1:

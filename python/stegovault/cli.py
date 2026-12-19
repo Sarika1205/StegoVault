@@ -22,7 +22,7 @@ from pathlib import Path
 from . import __version__
 from .errors import StegoError
 from .image import load_rgba, save_png
-from .payload import Payload
+from .payload import Payload, safe_filename
 from .stealth import capacity, embed, extract
 
 ENV_PASSWORD = "STEGOVAULT_PASSWORD"
@@ -33,7 +33,6 @@ _COMMON = {
     "iloveyou", "11111111", "00000000", "abcdefgh", "letmein1", "sunshine",
     "princess", "football", "baseball", "welcome1", "passw0rd", "trustno1",
 }  # fmt: skip
-_WIN_RESERVED = re.compile(r"^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$", re.IGNORECASE)
 
 
 class CliError(Exception):
@@ -78,16 +77,17 @@ def check_password_strength(pw: str) -> None:
 # ---------------------------------------------------------------- helpers
 
 
-def sanitize_filename(name: str) -> str:
-    """Make an embedded file name safe to create in a directory."""
-    name = name.replace("\\", "/").split("/")[-1]
-    name = "".join(ch for ch in name if ch.isprintable() and ch not in '<>:"|?*')
-    name = name.strip(" .")
-    if _WIN_RESERVED.match(name):
-        name = "_" + name
-    while len(name.encode("utf-8")) > 200:
-        name = name[:-1]
-    return name or "revealed.bin"
+def sanitize_filename(name: str | None) -> str:
+    """Untrusted embedded file name -> one safe path component (see payload.safe_filename)."""
+    return safe_filename(name)
+
+
+_TERMINAL_UNSAFE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
+
+
+def terminal_safe(text: str) -> str:
+    """Neutralise escape sequences / bidi overrides before printing untrusted text to a TTY."""
+    return _TERMINAL_UNSAFE.sub("\ufffd", text)
 
 
 def _write_new(path: Path, data: bytes, force: bool) -> None:
@@ -156,21 +156,23 @@ def cmd_reveal(args: argparse.Namespace) -> int:
             _write_new(Path(args.out), text.encode("utf-8"), args.force)
             print(f"wrote text to {args.out}", file=sys.stderr)
         else:
+            if sys.stdout.isatty():
+                text = terminal_safe(text)
             sys.stdout.buffer.write(text.encode("utf-8"))
             if not text.endswith("\n"):
                 sys.stdout.buffer.write(b"\n")
             sys.stdout.flush()
         return 0
-    safe = sanitize_filename(payload.name or "")
-    if args.out:
-        target = Path(args.out)
-        if target.is_dir():
-            target = target / safe
-    else:
-        target = Path(safe)
+    # The embedded name is attacker-controlled: it only ever becomes one path
+    # component inside the --out directory (default: the current directory).
+    safe = sanitize_filename(payload.name)
+    out = Path(args.out) if args.out else Path.cwd()
+    target = out / safe if out.is_dir() else out
+    if out.is_dir() and target.resolve().parent != out.resolve():
+        raise CliError("refusing to write outside the output directory")
     _write_new(target, payload.data, args.force)
     print(
-        f"wrote file {target} ({len(payload.data)} bytes, {payload.mime}); "
+        f"wrote file {target} ({len(payload.data)} bytes, type {payload.mime!r}); "
         f"embedded name: {payload.name!r}",
         file=sys.stderr,
     )
@@ -188,7 +190,7 @@ def cmd_capacity(args: argparse.Namespace) -> int:
         h, w = img.shape[:2]
     else:
         raise CliError("give an IMAGE or --size WxH")
-    print(capacity(w, h, deniable=args.deniable))
+    print(capacity(w, h))
     return 0
 
 
@@ -228,10 +230,9 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--force", action="store_true", help="overwrite an existing file")
     r.set_defaults(func=cmd_reveal)
 
-    c = sub.add_parser("capacity", help="maximum payload bytes for an image")
+    c = sub.add_parser("capacity", help="maximum payload bytes per message for an image")
     c.add_argument("image", nargs="?")
     c.add_argument("--size", help="WxH instead of an image")
-    c.add_argument("--deniable", action="store_true", help="per-message capacity, deniable mode")
     c.set_defaults(func=cmd_capacity)
     return p
 

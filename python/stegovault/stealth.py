@@ -33,7 +33,15 @@ from .layout import (
     slot_to_byte,
     validate_dimensions,
 )
-from .payload import Compress, MalformedPayload, Payload, decode_payload, encode_payload
+from .payload import (
+    Compress,
+    MalformedPayload,
+    Payload,
+    decode_payload,
+    encode_payload,
+    pad_to,
+    padded_length,
+)
 from .prng import keystream_bits
 
 HEADER_BITS = 8 * HEADER_CT_LEN
@@ -63,14 +71,18 @@ def as_rgba(img: Any) -> np.ndarray:
     return np.ascontiguousarray(img)
 
 
-def capacity(width: int, height: int, deniable: bool = False) -> int:
-    """Maximum payload (container) bytes per message; 0 if nothing fits."""
+def capacity(width: int, height: int) -> int:
+    """Maximum payload (container) bytes per message: ``capacity_bytes(2)`` (§7).
+
+    Both lanes are always written, so the smaller lane bounds every message.
+    Returns 0 if nothing fits.
+    """
     validate_dimensions(width, height)
-    lane = 2 if deniable else 0  # lane 2 is never larger than lane 1
-    return max(0, capacity_bytes(lane, width, height))
+    return max(0, capacity_bytes(2, width, height))
 
 
 def payload_size(payload: Payload, compress: Compress = "auto") -> int:
+    """Unpadded container bytes; the payload fits iff this is <= :func:`capacity`."""
     return len(encode_payload(payload, compress))
 
 
@@ -91,6 +103,7 @@ def psnr(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def _same_password(a: str, b: str) -> bool:
+    """Compare ``UTF-8(NFC(.))`` bytes in constant time (§5.2, SR-4)."""
     pa, pb = kdf.password_bytes(a), kdf.password_bytes(b)
     try:
         return hmac.compare_digest(bytes(pa), bytes(pb))
@@ -99,33 +112,46 @@ def _same_password(a: str, b: str) -> bool:
         kdf.wipe(pb)
 
 
+@dataclass
+class LaneSpec:
+    """One lane to write. Exactly one of ``password`` / ``master`` is set
+    (``master`` = the random chaff key of §5.2)."""
+
+    lane: int
+    payload: bytes  # exact (padded) container bytes, or chaff bytes
+    password: str | None = None
+    master: bytes | None = None
+    role: str = "real"
+
+
 def embed_raw(
     cover: np.ndarray,
-    messages: list[tuple[str, bytes, int]],
-    salt: bytes | None = None,
+    lanes: list[LaneSpec],
+    salt: bytes,
     trace: dict | None = None,
 ) -> EmbedResult:
-    """Embed pre-encoded container bytes. ``messages`` = [(password, payload_bytes, lane)].
+    """Write lanes 1 and 2 with pre-built payload bytes under ``salt``.
 
-    Lane 0 alone, or lanes 1 and 2 together (deniable). ``trace`` (tests/vectors)
-    receives intermediate values.
+    Low-level: no padding, no randomness. :func:`embed` is the public entry
+    point. ``trace`` (tests/vectors) receives intermediate values.
     """
     cover = as_rgba(cover)
     h, w = cover.shape[:2]
-    lanes = sorted(m[2] for m in messages)
-    if lanes not in ([0], [1, 2]):
-        raise StegoError("BAD_INPUT", "use lane 0, or lanes 1 and 2")
-    if len(messages) == 2 and _same_password(messages[0][0], messages[1][0]):
-        raise StegoError("SAME_PASSWORD")
-    for pw, data, lane in messages:
-        kdf.wipe(kdf.password_bytes(pw))  # validates length before the slow KDF
-        if len(data) > capacity_bytes(lane, w, h):
-            raise StegoError("TOO_LARGE")
-    if salt is None:
-        salt = secrets.token_bytes(16)
+    if sorted(spec.lane for spec in lanes) != [1, 2]:
+        raise StegoError("BAD_INPUT", "both lanes 1 and 2 must be written")
     if len(salt) != 16:
         raise StegoError("BAD_INPUT", "salt must be 16 bytes")
     salt = bytes(salt)
+    for spec in lanes:
+        if (spec.password is None) == (spec.master is None):
+            raise StegoError("BAD_INPUT", "lane needs a password or a chaff master")
+        if spec.password is not None:
+            kdf.wipe(kdf.password_bytes(spec.password))  # validate before the slow KDF
+        if len(spec.payload) > capacity_bytes(spec.lane, w, h):
+            raise StegoError("TOO_LARGE")
+    pws = [spec.password for spec in lanes if spec.password is not None]
+    if len(pws) == 2 and _same_password(pws[0], pws[1]):
+        raise StegoError("SAME_PASSWORD")
 
     flat = cover.reshape(-1).copy()
     s_pub = public_slots(w, h)
@@ -137,22 +163,29 @@ def embed_raw(
         trace["s_pub"] = s_pub.tolist()
         trace["lanes"] = []
 
-    for pw, data, lane in messages:
-        master = kdf.derive_master(pw, salt)
-        keys = kdf.lane_keys(master, lane)
+    for spec in sorted(lanes, key=lambda x: x.lane):
+        if spec.password is not None:
+            master = kdf.derive_master(spec.password, salt)
+        else:
+            if len(spec.master) != 32:
+                raise StegoError("BAD_INPUT", "chaff master must be 32 bytes")
+            master = bytearray(spec.master)
+        keys = kdf.lane_keys(master, spec.lane)
         try:
-            header = build_header(lane, len(data))
+            data = spec.payload
+            header = build_header(spec.lane, len(data))
             hdr_ct = seal_header(keys.enc, salt, header)
             body_ct = seal_body(keys.enc, salt, header, data)
             bits = np.unpackbits(np.frombuffer(hdr_ct + body_ct, dtype=np.uint8))
-            order = embedding_order(keys.perm, lane, w, h, len(bits), s_pub)
+            order = embedding_order(keys.perm, spec.lane, w, h, len(bits), s_pub)
             dbits = keystream_bits(keys.pm, len(bits))
             lsb_match(flat, slot_to_byte(order), bits, dbits)
             bits_written += len(bits)
             if trace is not None:
                 trace["lanes"].append(
                     {
-                        "lane": lane,
+                        "lane": spec.lane,
+                        "role": spec.role,
                         "master": bytes(master).hex(),
                         "k_enc": bytes(keys.enc).hex(),
                         "k_perm": bytes(keys.perm).hex(),
@@ -178,34 +211,97 @@ def embed_raw(
     )
 
 
+def plan_lanes(
+    width: int,
+    height: int,
+    password: str,
+    payload: Payload,
+    decoy: tuple[str, Payload] | None = None,
+    compress: Compress = "auto",
+    *,
+    unsafe_chaff_master_for_tests: bytes | None = None,
+    unsafe_chaff_payload_for_tests: bytes | None = None,
+    lane_for_real: int | None = None,
+) -> list[LaneSpec]:
+    """Encode, pad and assign payloads to lanes (§5.2, §5.5); no crypto yet."""
+    if compress not in ("auto", "never"):
+        raise StegoError("BAD_INPUT", "compress must be 'auto' or 'never'")
+    validate_dimensions(width, height)
+    cap = capacity_bytes(2, width, height)
+    if lane_for_real is None:
+        lane_for_real = 1 + secrets.randbelow(2)
+    if lane_for_real not in (1, 2):
+        raise StegoError("BAD_INPUT", "lane_for_real must be 1 or 2")
+    other = 3 - lane_for_real
+    real = encode_payload(payload, compress)
+    if len(real) > cap:
+        raise StegoError("TOO_LARGE")
+
+    if decoy is not None:
+        if not (isinstance(decoy, tuple) and len(decoy) == 2):
+            raise StegoError("BAD_INPUT", "decoy must be (password, payload)")
+        d_pw, d_payload = decoy
+        if _same_password(password, d_pw):
+            raise StegoError("SAME_PASSWORD")
+        fake = encode_payload(d_payload, compress)
+        if len(fake) > cap:
+            raise StegoError("TOO_LARGE")
+        n = max(padded_length(len(real), cap), padded_length(len(fake), cap))
+        return [
+            LaneSpec(lane_for_real, pad_to(real, n), password=password, role="real"),
+            LaneSpec(other, pad_to(fake, n), password=d_pw, role="decoy"),
+        ]
+
+    n = padded_length(len(real), cap)
+    chaff_master = unsafe_chaff_master_for_tests or secrets.token_bytes(32)
+    chaff = unsafe_chaff_payload_for_tests
+    if chaff is None:
+        chaff = secrets.token_bytes(n)
+    if len(chaff) != n or len(chaff_master) != 32:
+        raise StegoError("BAD_INPUT", "chaff payload/master has the wrong length")
+    return [
+        LaneSpec(lane_for_real, pad_to(real, n), password=password, role="real"),
+        LaneSpec(other, bytes(chaff), master=bytes(chaff_master), role="chaff"),
+    ]
+
+
 def embed(
     cover: np.ndarray,
     password: str,
     payload: Payload,
     decoy: tuple[str, Payload] | None = None,
     compress: Compress = "auto",
-    salt: bytes | None = None,
+    *,
+    unsafe_fixed_salt_for_tests: bytes | None = None,
+    unsafe_chaff_master_for_tests: bytes | None = None,
+    unsafe_chaff_payload_for_tests: bytes | None = None,
     lane_for_real: int | None = None,
 ) -> EmbedResult:
     """Hide ``payload`` in ``cover`` under ``password``.
 
-    ``decoy=(password2, payload2)`` enables deniable mode (lanes 1 and 2).
-    ``salt`` and ``lane_for_real`` exist for test vectors only.
+    Both lanes are always written: with ``decoy=(password2, payload2)`` the second
+    lane holds the decoy (deniable mode), otherwise random chaff under a discarded
+    random key. The ``unsafe_*_for_tests`` and ``lane_for_real`` arguments exist
+    only for test vectors; a fixed salt reused with the same password breaks
+    AES-GCM nonce uniqueness. Never expose them to users.
     """
-    if compress not in ("auto", "never"):
-        raise StegoError("BAD_INPUT", "compress must be 'auto' or 'never'")
-    real = encode_payload(payload, compress)
-    if decoy is None:
-        return embed_raw(cover, [(password, real, 0)], salt)
-    d_pw, d_payload = decoy
-    fake = encode_payload(d_payload, compress)
-    if lane_for_real is None:
-        lane_for_real = 1 + secrets.randbelow(2)
-    if lane_for_real not in (1, 2):
-        raise StegoError("BAD_INPUT", "lane_for_real must be 1 or 2")
-    return embed_raw(
-        cover, [(password, real, lane_for_real), (d_pw, fake, 3 - lane_for_real)], salt
+    cover = as_rgba(cover)
+    h, w = cover.shape[:2]
+    lanes = plan_lanes(
+        w,
+        h,
+        password,
+        payload,
+        decoy,
+        compress,
+        unsafe_chaff_master_for_tests=unsafe_chaff_master_for_tests,
+        unsafe_chaff_payload_for_tests=unsafe_chaff_payload_for_tests,
+        lane_for_real=lane_for_real,
     )
+    salt = unsafe_fixed_salt_for_tests
+    if salt is None:
+        salt = secrets.token_bytes(16)
+    return embed_raw(cover, lanes, salt)
 
 
 def read_salt(flat: np.ndarray, s_pub: np.ndarray) -> bytes:
@@ -245,7 +341,7 @@ def extract_with_master(img: np.ndarray, master: bytes | bytearray) -> bytes:
     flat = img.reshape(-1)
     s_pub = public_slots(w, h)
     salt = read_salt(flat, s_pub)
-    for lane in (0, 1, 2):
+    for lane in (1, 2):  # lane 0 is reserved and never tried (rev 2)
         try:
             return _try_lane(flat, w, h, salt, master, lane, s_pub)
         except (HeaderError, ValueError):
@@ -284,6 +380,7 @@ def extract(img: np.ndarray, password: str) -> Payload:
 
 __all__ = [
     "EmbedResult",
+    "LaneSpec",
     "capacity",
     "embed",
     "embed_raw",
@@ -291,6 +388,7 @@ __all__ = [
     "extract_raw",
     "extract_with_master",
     "parse_container",
+    "plan_lanes",
     "lane_size",
     "payload_size",
 ]

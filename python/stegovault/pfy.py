@@ -18,7 +18,9 @@ stores there the value that position ``k`` held at time ``k``. So with
 
 the output is ``e_i = j_i`` if ``last[i]`` is none, else ``W(last[i])``.
 ``last`` and ``prev`` come from one sort of ``(j, i)`` pairs; ``W`` is resolved
-by pointer jumping. Everything is O(K log K) in numpy.
+by pointer jumping. Everything is O(K log K) time and O(K) memory in numpy —
+the virtual array is never materialised, so memory stays proportional to the
+number of draws (FORMAT.md §8 memory bound), never to ``N``.
 """
 
 from __future__ import annotations
