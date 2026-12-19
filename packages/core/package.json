@@ -20,6 +20,6 @@
     "fflate": "^0.8.4"
   },
   "devDependencies": {
-    "@types/node": "22.20.8"
+    "@types/node": "26.6.12"
   }
 }
