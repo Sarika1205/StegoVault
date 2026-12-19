@@ -480,15 +480,19 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
           state={phase.kind === 'done' ? 'done' : ready ? 'active' : 'idle'}
         >
           <div class="seal">
-            <ul class={`checklist${nudge ? ' is-nudged' : ''}`} aria-label={t('check.title')}>
-              {checks.map((c) => (
-                <li key={c.key} class={c.ok ? 'ok' : 'todo'}>
-                  <Icon name={c.ok ? 'check' : 'empty'} size={18} />
-                  <span>{t(c.key)}</span>
-                  <span class="visually-hidden">{c.ok ? ' ✓' : ''}</span>
-                </li>
-              ))}
-            </ul>
+            {phase.kind === 'done' ? (
+              <p class="small muted">{t('result.passwordsCleared')}</p>
+            ) : (
+              <ul class={`checklist${nudge ? ' is-nudged' : ''}`} aria-label={t('check.title')}>
+                {checks.map((c) => (
+                  <li key={c.key} class={c.ok ? 'ok' : 'todo'}>
+                    <Icon name={c.ok ? 'check' : 'empty'} size={18} />
+                    <span>{t(c.key)}</span>
+                    <span class="visually-hidden">{c.ok ? ' ✓' : ''}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             {working ? (
               <div class="working" role="status" aria-live="polite">
                 <StageProgress

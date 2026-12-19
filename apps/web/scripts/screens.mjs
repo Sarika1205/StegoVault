@@ -36,7 +36,7 @@ async function session(
   await page.goto(URL_ + `#/${tab}`);
   if (intro) {
     await page.waitForSelector('dialog[open]');
-    await page.screenshot({ path: resolve(out, `${name}.png`) });
+    await page.screenshot({ path: resolve(out, `${name}.jpg`), type: 'jpeg', quality: 80 });
     return ctx.close();
   }
   if (tab === 'hide') {
@@ -57,21 +57,26 @@ async function session(
       await page.waitForTimeout(300);
     }
   }
-  await page.screenshot({ path: resolve(out, `${name}.png`), fullPage: full });
+  await page.screenshot({
+    path: resolve(out, `${name}.jpg`),
+    fullPage: full,
+    type: 'jpeg',
+    quality: 80,
+  });
   await ctx.close();
 }
 
 const desktop = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
 await session('desktop-light', desktop);
 await session('desktop-dark', desktop, { dark: true });
-await session('desktop-fold', desktop, { full: false });
+
 await session('desktop-result', desktop, { result: true });
 await session('desktop-result-dark', desktop, { result: true, dark: true });
 await session('desktop-reveal', desktop, { tab: 'reveal' });
 await session('desktop-how', desktop, { tab: 'how' });
 await session('desktop-intro', desktop, { intro: true });
 await session('desktop-tamil', desktop, { lang: 'ta' });
-await session('mobile', { ...devices['Pixel 7'] });
-await session('mobile-result', { ...devices['Pixel 7'] }, { result: true });
+await session('mobile', { ...devices['Pixel 7'], deviceScaleFactor: 2 });
+await session('mobile-result', { ...devices['Pixel 7'], deviceScaleFactor: 2 }, { result: true });
 await browser.close();
 console.warn('screens in', out);

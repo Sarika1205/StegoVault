@@ -1880,3 +1880,9 @@ textarea.lined {
     background: Highlight;
   }
 }
+
+@media (min-width: 64rem) {
+  [data-page='how'] .col-main {
+    padding-left: calc(var(--margin-w) + var(--gap));
+  }
+}
