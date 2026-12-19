@@ -12,7 +12,9 @@ const PW = 'violet-anchor-47-harbour';
 const SALT = Uint8Array.from({ length: 16 }, (_, i) => 0xa0 + i);
 
 async function expectNoMessage(p: Promise<unknown>): Promise<void> {
-  await expect(p).rejects.toSatisfy((e: unknown) => e instanceof StegoError && e.code === 'NO_MESSAGE');
+  await expect(p).rejects.toSatisfy(
+    (e: unknown) => e instanceof StegoError && e.code === 'NO_MESSAGE',
+  );
 }
 
 describe('stealth embed/extract', () => {
@@ -59,7 +61,10 @@ describe('stealth embed/extract', () => {
       decoy: { password: 'grocery-list-rhubarb-91', payload: { kind: 'text', text: 'buy milk' } },
     });
     expect(await extract(res.image, PW)).toEqual({ kind: 'text', text: 'the real coordinates' });
-    expect(await extract(res.image, 'grocery-list-rhubarb-91')).toEqual({ kind: 'text', text: 'buy milk' });
+    expect(await extract(res.image, 'grocery-list-rhubarb-91')).toEqual({
+      kind: 'text',
+      text: 'buy milk',
+    });
     await expectNoMessage(extract(res.image, 'someone-else-entirely'));
   });
 
@@ -143,10 +148,18 @@ describe('stealth embed/extract', () => {
     const fill = (n: number) =>
       Array.from({ length: n }, (_, i) => String.fromCharCode(33 + ((i * 7919) % 90))).join('');
     const exact = fill(cap - 10);
-    const res = await embed(gradCover(w, h), { password: PW, payload: { kind: 'text', text: exact }, compress: 'never' });
+    const res = await embed(gradCover(w, h), {
+      password: PW,
+      payload: { kind: 'text', text: exact },
+      compress: 'never',
+    });
     expect(await extract(res.image, PW)).toEqual({ kind: 'text', text: exact });
     await expect(
-      embed(gradCover(w, h), { password: PW, payload: { kind: 'text', text: fill(cap - 9) }, compress: 'never' }),
+      embed(gradCover(w, h), {
+        password: PW,
+        payload: { kind: 'text', text: fill(cap - 9) },
+        compress: 'never',
+      }),
     ).rejects.toSatisfy((e: unknown) => e instanceof StegoError && e.code === 'TOO_LARGE');
   });
 
@@ -163,19 +176,23 @@ describe('stealth embed/extract', () => {
     const a = await embed(cover, opts);
     const b = await embed(cover, opts);
     expect(a.image.data).toEqual(b.image.data);
-    await expect(embed(cover, { ...opts, unsafeChaffPayloadForTests: new Uint8Array(10) })).rejects.toThrow(StegoError);
+    await expect(
+      embed(cover, { ...opts, unsafeChaffPayloadForTests: new Uint8Array(10) }),
+    ).rejects.toThrow(StegoError);
   });
 
   it('validates inputs', async () => {
     const tiny = { width: 15, height: 40, data: new Uint8ClampedArray(4 * 15 * 40) };
-    await expect(embed(tiny, { password: PW, payload: { kind: 'text', text: 'a' } })).rejects.toSatisfy(
-      (e: unknown) => e instanceof StegoError && e.code === 'IMAGE_TOO_SMALL',
-    );
+    await expect(
+      embed(tiny, { password: PW, payload: { kind: 'text', text: 'a' } }),
+    ).rejects.toSatisfy((e: unknown) => e instanceof StegoError && e.code === 'IMAGE_TOO_SMALL');
     const bad = { width: 16, height: 16, data: new Uint8ClampedArray(10) };
-    await expect(extract(bad, PW)).rejects.toSatisfy((e: unknown) => e instanceof StegoError && e.code === 'BAD_INPUT');
-    await expect(embed(gradCover(16, 16), { password: '', payload: { kind: 'text', text: 'a' } })).rejects.toSatisfy(
+    await expect(extract(bad, PW)).rejects.toSatisfy(
       (e: unknown) => e instanceof StegoError && e.code === 'BAD_INPUT',
     );
+    await expect(
+      embed(gradCover(16, 16), { password: '', payload: { kind: 'text', text: 'a' } }),
+    ).rejects.toSatisfy((e: unknown) => e instanceof StegoError && e.code === 'BAD_INPUT');
     const big = { width: 6000, height: 5000, data: new Uint8ClampedArray(0) };
     await expect(extract(big, PW, { maxPixels: 25_000_000 })).rejects.toSatisfy(
       (e: unknown) => e instanceof StegoError && e.code === 'IMAGE_TOO_LARGE',
@@ -185,8 +202,8 @@ describe('stealth embed/extract', () => {
   it('16x16 has room for a short message', async () => {
     const cover = gradCover(16, 16);
     expect(capacity(16, 16)).toBe(0); // lane 2: 384 slots → (384-128)/8-48 < 0
-    await expect(embed(cover, { password: PW, payload: { kind: 'text', text: '' } })).rejects.toSatisfy(
-      (e: unknown) => e instanceof StegoError && e.code === 'TOO_LARGE',
-    );
+    await expect(
+      embed(cover, { password: PW, payload: { kind: 'text', text: '' } }),
+    ).rejects.toSatisfy((e: unknown) => e instanceof StegoError && e.code === 'TOO_LARGE');
   });
 });

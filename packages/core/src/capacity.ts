@@ -1,5 +1,11 @@
 /** Capacity and cheap live estimates (no crypto). */
-import { HEADER_CT_BYTES, laneCapacity, SALT_BITS, TAG_BYTES, validateDimensions } from './layout.js';
+import {
+  HEADER_CT_BYTES,
+  laneCapacity,
+  SALT_BITS,
+  TAG_BYTES,
+  validateDimensions,
+} from './layout.js';
 import { encodePayload, paddedLength, type CompressMode, type Payload } from './payload.js';
 
 /**
@@ -15,7 +21,10 @@ export function capacity(width: number, height: number): number {
  * Encoded payload size in bytes *before* padding (this is what must be ≤ capacity).
  * The bytes actually written are `paddedPayloadSize`.
  */
-export async function payloadSize(payload: Payload, compress: CompressMode = 'auto'): Promise<number> {
+export async function payloadSize(
+  payload: Payload,
+  compress: CompressMode = 'auto',
+): Promise<number> {
   return encodePayload(payload, compress).length;
 }
 

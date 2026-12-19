@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PartialFisherYates } from '../src/pfy.js';
+import { PartialFisherYates, SlotSet } from '../src/pfy.js';
 import { KeystreamPrng } from '../src/prng.js';
 
 const KEY = Uint8Array.from({ length: 32 }, (_, i) => 255 - i);
@@ -73,8 +73,10 @@ describe('PartialFisherYates', () => {
   it('lane mapping and skipping', async () => {
     const n = 3000;
     const raw = Array.from(await (await make(n, 'sparse')).take(n));
-    const skip = new Set([raw[0] as number, raw[5] as number].map((v) => 6 * Math.floor(v / 3) + (v % 3) + 3));
-    const lane2 = Array.from(await (await make(n, 'sparse')).take(100, 2, skip));
+    const skip = new Set(
+      [raw[0] as number, raw[5] as number].map((v) => 6 * Math.floor(v / 3) + (v % 3) + 3),
+    );
+    const lane2 = Array.from(await (await make(n, 'sparse')).take(100, 2, new SlotSet([...skip])));
     const expected = raw
       .map((v) => 6 * Math.floor(v / 3) + (v % 3) + 3)
       .filter((g) => !skip.has(g))

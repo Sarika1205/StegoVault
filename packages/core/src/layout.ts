@@ -1,7 +1,7 @@
 /** Image limits and slot layout (FORMAT.md §3, §5.1–§5.3, §7). */
 import { sha256 } from '@noble/hashes/sha2.js';
 import { StegoError } from './errors.js';
-import { PartialFisherYates } from './pfy.js';
+import { PartialFisherYates, SlotSet } from './pfy.js';
 import { KeystreamPrng } from './prng.js';
 
 /** Lanes 1 (even pixels) and 2 (odd pixels); lane 0 is reserved (revision 2). */
@@ -40,7 +40,10 @@ export function laneSlots(w: number, h: number, lane: Lane): number {
 
 /** capacity_bytes(L) = floor((N_L − 128) / 8) − 48, clamped at 0. */
 export function laneCapacity(w: number, h: number, lane: Lane): number {
-  return Math.max(0, Math.floor((laneSlots(w, h, lane) - SALT_BITS) / 8) - HEADER_CT_BYTES - TAG_BYTES);
+  return Math.max(
+    0,
+    Math.floor((laneSlots(w, h, lane) - SALT_BITS) / 8) - HEADER_CT_BYTES - TAG_BYTES,
+  );
 }
 
 /** Lane slot n → global slot. */
@@ -85,7 +88,7 @@ export class SlotOrder {
   private constructor(
     private readonly pfy: PartialFisherYates,
     private readonly lane: Lane,
-    private readonly skip: ReadonlySet<number>,
+    private readonly skip: SlotSet,
   ) {}
 
   static async create(
@@ -96,7 +99,7 @@ export class SlotOrder {
     sPub: ArrayLike<number>,
   ): Promise<SlotOrder> {
     const prng = await KeystreamPrng.create(kPerm, 1 << 16);
-    const skip = new Set<number>(Array.from(sPub));
+    const skip = new SlotSet(sPub);
     return new SlotOrder(new PartialFisherYates(prng, laneSlots(w, h, lane)), lane, skip);
   }
 

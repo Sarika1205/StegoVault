@@ -45,7 +45,12 @@ export async function gcmSeal(
   pt: Uint8Array,
 ): Promise<Uint8Array> {
   const ct = await subtle().encrypt(
-    { name: 'AES-GCM', iv: iv as BufferSource, additionalData: aad as BufferSource, tagLength: 128 },
+    {
+      name: 'AES-GCM',
+      iv: iv as BufferSource,
+      additionalData: aad as BufferSource,
+      tagLength: 128,
+    },
     key,
     pt as BufferSource,
   );
@@ -62,7 +67,12 @@ export async function gcmOpen(
   if (ct.length < 16) return null;
   try {
     const pt = await subtle().decrypt(
-      { name: 'AES-GCM', iv: iv as BufferSource, additionalData: aad as BufferSource, tagLength: 128 },
+      {
+        name: 'AES-GCM',
+        iv: iv as BufferSource,
+        additionalData: aad as BufferSource,
+        tagLength: 128,
+      },
       key,
       ct as BufferSource,
     );

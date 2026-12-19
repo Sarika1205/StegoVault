@@ -11,7 +11,7 @@ function onlyStegoError(fn: () => unknown, label: string): void {
     fn();
   } catch (e) {
     if (!(e instanceof StegoError)) {
-      throw new Error(`${label}: non-StegoError ${String(e)}`);
+      throw new Error(`${label}: non-StegoError ${String(e)}`, { cause: e });
     }
   }
 }
@@ -33,10 +33,28 @@ function mutate(src: Uint8Array, r: () => number): Uint8Array {
 describe('fuzz (seeded)', () => {
   const seeds = [
     encodePng(gradCover(16, 16)),
-    encodePng({ ...gradCover(17, 19), data: gradCover(17, 19).data.map((v, i) => (i % 4 === 3 ? 128 : v)) }),
-    fpEncode({ width: 16, height: 16, data: new Uint8Array(256).map((_, i) => i % 4), depth: 8, channels: 1, palette: [[1, 2, 3], [4, 5, 6], [7, 8, 9], [9, 9, 9]] }),
+    encodePng({
+      ...gradCover(17, 19),
+      data: gradCover(17, 19).data.map((v, i) => (i % 4 === 3 ? 128 : v)),
+    }),
+    fpEncode({
+      width: 16,
+      height: 16,
+      data: new Uint8Array(256).map((_, i) => i % 4),
+      depth: 8,
+      channels: 1,
+      palette: [
+        [1, 2, 3],
+        [4, 5, 6],
+        [7, 8, 9],
+        [9, 9, 9],
+      ],
+    }),
     fpEncode({ width: 16, height: 16, data: new Uint16Array(256 * 2), depth: 16, channels: 2 }),
-    fpEncode({ width: 20, height: 18, data: new Uint8Array(20 * 18 * 3), depth: 8, channels: 3 }, { interlace: 'Adam7' }),
+    fpEncode(
+      { width: 20, height: 18, data: new Uint8Array(20 * 18 * 3), depth: 8, channels: 3 },
+      { interlace: 'Adam7' },
+    ),
   ];
 
   it('decodePng throws only StegoError on 3000 random and mutated inputs', () => {
@@ -45,7 +63,8 @@ describe('fuzz (seeded)', () => {
       let input: Uint8Array;
       if (it % 10 === 0) {
         input = randomBytes(Math.floor(r() * 200), r);
-        if (it % 20 === 0) input.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].slice(0, input.length));
+        if (it % 20 === 0)
+          input.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].slice(0, input.length));
       } else {
         input = mutate(seeds[it % seeds.length] as Uint8Array, r);
       }
@@ -61,12 +80,23 @@ describe('fuzz (seeded)', () => {
     const seeds2 = [
       padPayload(encodePayload({ kind: 'text', text: 'hello '.repeat(30) }), 256),
       padPayload(encodePayload({ kind: 'text', text: 'x' }, 'never'), 256),
-      padPayload(encodePayload({ kind: 'file', name: 'a.bin', mime: 'application/x', bytes: randomBytes(100, r) }), 512),
+      padPayload(
+        encodePayload({
+          kind: 'file',
+          name: 'a.bin',
+          mime: 'application/x',
+          bytes: randomBytes(100, r),
+        }),
+        512,
+      ),
       encodePayload({ kind: 'file', name: 'z', mime: 'text/plain', bytes: new Uint8Array(400) }),
     ];
     let ok = 0;
     for (let it = 0; it < 5000; it++) {
-      const input = it % 5 === 0 ? randomBytes(Math.floor(r() * 64), r) : mutate(seeds2[it % seeds2.length] as Uint8Array, r);
+      const input =
+        it % 5 === 0
+          ? randomBytes(Math.floor(r() * 64), r)
+          : mutate(seeds2[it % seeds2.length] as Uint8Array, r);
       onlyStegoError(() => {
         decodePayload(input);
         ok++;

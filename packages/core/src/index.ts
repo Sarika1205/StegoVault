@@ -8,7 +8,13 @@ export { validateDimensions } from './layout.js';
 export type { Payload, CompressMode } from './payload.js';
 
 export { embed, extract } from './stealth.js';
-export type { EmbedOptions, EmbedResult, ExtractOptions, EmbedStage, ExtractStage } from './stealth.js';
+export type {
+  EmbedOptions,
+  EmbedResult,
+  ExtractOptions,
+  EmbedStage,
+  ExtractStage,
+} from './stealth.js';
 
 export {
   capacity,

@@ -29,7 +29,8 @@ import type { Payload } from '../../src/payload.js';
 import { gradCover, hex, unhex } from '../helpers.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const FILE = process.env.STEGOVAULT_VECTORS ?? path.resolve(here, '../../../../vectors/v2/vectors.json');
+const FILE =
+  process.env.STEGOVAULT_VECTORS ?? path.resolve(here, '../../../../vectors/v2/vectors.json');
 const present = existsSync(FILE);
 if (!present) {
   console.warn(`[interop] ${FILE} not found — skipping Python/TS vector tests.`);
@@ -74,7 +75,13 @@ interface VVector {
   s_pub_first16: number[];
   messages: VMessage[];
   chaff: null | { lane: Lane; master: string; payload: string; intermediates: VIntermediates };
-  expected: { stego_rgba_sha256: string; changed_slots: number; bits_written: number; fill: number; png?: string };
+  expected: {
+    stego_rgba_sha256: string;
+    changed_slots: number;
+    bits_written: number;
+    fill: number;
+    png?: string;
+  };
 }
 interface VNegative {
   name: string;
@@ -106,7 +113,9 @@ interface VFile {
 
 const V: VFile | null = present ? (JSON.parse(readFileSync(FILE, 'utf8')) as VFile) : null;
 const sha = (b: Uint8Array | Uint8ClampedArray): string =>
-  createHash('sha256').update(new Uint8Array(b.buffer, b.byteOffset, b.byteLength)).digest('hex');
+  createHash('sha256')
+    .update(new Uint8Array(b.buffer, b.byteOffset, b.byteLength))
+    .digest('hex');
 
 function cover(v: { width?: number; height?: number }): RgbaImage {
   return gradCover(v.width ?? 0, v.height ?? 0);
@@ -117,7 +126,13 @@ function toPayload(p: VPayload): Payload {
   return { kind: 'file', name: p.name ?? '', mime: p.mime ?? '', bytes: unhex(p.data ?? '') };
 }
 
-async function checkLane(v: VVector, lane: Lane, master: Uint8Array, im: VIntermediates, payloadLen: number) {
+async function checkLane(
+  v: VVector,
+  lane: Lane,
+  master: Uint8Array,
+  im: VIntermediates,
+  payloadLen: number,
+) {
   const keys = deriveLaneKeys(master, lane);
   expect(hex(keys.kEnc)).toBe(im.k_enc);
   expect(hex(keys.kPerm)).toBe(im.k_perm);
@@ -127,35 +142,46 @@ async function checkLane(v: VVector, lane: Lane, master: Uint8Array, im: VInterm
   expect(Array.from(await order.next(32))).toEqual(im.order_first32);
   const header = buildHeader(lane, payloadLen + 16);
   expect(hex(header)).toBe(im.header_plain);
-  const ct = await gcmSeal(await importGcmKey(keys.kEnc), NONCE_HEADER, headerAad(unhex(v.salt)), header);
+  const ct = await gcmSeal(
+    await importGcmKey(keys.kEnc),
+    NONCE_HEADER,
+    headerAad(unhex(v.salt)),
+    header,
+  );
   expect(hex(ct)).toBe(im.hdr_ct);
   expect(im.stream_bits).toBe(256 + 8 * (payloadLen + 16));
 }
 
+const VV = V ?? ({ primitives: {}, vectors: [], negative: [] } as unknown as VFile);
 const vectors = V?.vectors ?? [];
 const negatives = V?.negative ?? [];
 
 describe.skipIf(!present)('interop: primitives', () => {
   it('PRNG keystream and next_u32', async () => {
-    const p = V!.primitives.prng;
+    const p = VV.primitives.prng;
     const prng = await KeystreamPrng.create(unhex(p.key));
     expect(hex(await prng.take(64))).toBe(p.keystream_first64);
     const q = await KeystreamPrng.create(unhex(p.key));
     await q.ensure(64);
-    expect(Array.from({ length: p.next_u32_first8.length }, () => q.nextU32())).toEqual(p.next_u32_first8);
+    expect(Array.from({ length: p.next_u32_first8.length }, () => q.nextU32())).toEqual(
+      p.next_u32_first8,
+    );
   });
 
   it('rand_below', async () => {
-    const r = V!.primitives.rand_below;
+    const r = VV.primitives.rand_below;
     for (const c of r.cases) {
       const prng = await KeystreamPrng.create(unhex(r.key));
       await prng.ensure(4096);
-      expect(Array.from({ length: c.first20.length }, () => prng.randBelow(c.n)), `n=${c.n}`).toEqual(c.first20);
+      expect(
+        Array.from({ length: c.first20.length }, () => prng.randBelow(c.n)),
+        `n=${c.n}`,
+      ).toEqual(c.first20);
     }
   });
 
   it('PFY (sparse and dense agree with Python)', async () => {
-    const p = V!.primitives.pfy;
+    const p = VV.primitives.pfy;
     for (const c of p.cases) {
       const want = c.first50 ?? c.all ?? [];
       for (const s of c.N > 1e6 ? (['sparse'] as const) : (['sparse', 'dense'] as const)) {
@@ -166,7 +192,7 @@ describe.skipIf(!present)('interop: primitives', () => {
   });
 
   it('KDF (scrypt + HKDF, NFC)', async () => {
-    for (const k of V!.primitives.kdf) {
+    for (const k of VV.primitives.kdf) {
       const master = await deriveMaster(k.password, unhex(k.salt));
       expect(hex(master), k.label).toBe(k.master);
       for (const [lane, keys] of Object.entries(k.lanes)) {
@@ -181,7 +207,8 @@ describe.skipIf(!present)('interop: primitives', () => {
   });
 
   it('padding rule', () => {
-    for (const c of V!.primitives.padding?.cases ?? []) expect(paddedLength(c.u, c.cap)).toBe(c.padded);
+    for (const c of VV.primitives.padding?.cases ?? [])
+      expect(paddedLength(c.u, c.cap)).toBe(c.padded);
   });
 });
 
@@ -192,7 +219,9 @@ describe.skipIf(!present)('interop: vectors', () => {
       expect(sha(img.data)).toBe(v.cover_rgba_sha256);
       expect(hex(publicPermKey(v.width, v.height))).toBe(v.k_pub);
       expect(hex(publicPmKey(v.width, v.height))).toBe(v.k_pub_pm);
-      expect(Array.from((await publicSlots(v.width, v.height)).subarray(0, 16))).toEqual(v.s_pub_first16);
+      expect(Array.from((await publicSlots(v.width, v.height)).subarray(0, 16))).toEqual(
+        v.s_pub_first16,
+      );
       expect(laneCapacity(v.width, v.height, 2)).toBe(v.capacity);
 
       const raw: RawMessage[] = [];
@@ -217,12 +246,14 @@ describe.skipIf(!present)('interop: vectors', () => {
       expect(res.fill).toBeCloseTo(v.expected.fill, 9);
 
       // Decode our own output and the Python PNG.
-      for (const m of v.messages) expect(await extract(res.image, m.password)).toEqual(toPayload(m.payload));
+      for (const m of v.messages)
+        expect(await extract(res.image, m.password)).toEqual(toPayload(m.payload));
       const pngFile = v.expected.png ? path.join(path.dirname(FILE), v.expected.png) : '';
       if (pngFile && existsSync(pngFile)) {
         const fromPy = decodePng(new Uint8Array(readFileSync(pngFile)));
         expect(sha(fromPy.data)).toBe(v.expected.stego_rgba_sha256);
-        for (const m of v.messages) expect(await extract(fromPy, m.password)).toEqual(toPayload(m.payload));
+        for (const m of v.messages)
+          expect(await extract(fromPy, m.password)).toEqual(toPayload(m.payload));
       }
     });
   }
@@ -239,7 +270,12 @@ describe.skipIf(!present)('interop: vectors', () => {
           lane: m.lane,
           payload: unhex(m.payload_plain),
         }));
-        if (base.chaff) raw.push({ master: unhex(base.chaff.master), lane: base.chaff.lane, payload: unhex(base.chaff.payload) });
+        if (base.chaff)
+          raw.push({
+            master: unhex(base.chaff.master),
+            lane: base.chaff.lane,
+            payload: unhex(base.chaff.payload),
+          });
         img = (await embedRaw(cover(base), raw, unhex(base.salt))).image;
       } else {
         img = cover(n);

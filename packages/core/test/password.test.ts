@@ -4,9 +4,25 @@ import { passwordStrength } from '../src/password.js';
 describe('passwordStrength', () => {
   it('blocks trivially weak passwords', () => {
     for (const pw of [
-      '', 'a', 'password', 'Password1', 'P@ssw0rd', 'qwerty123', 'aaaaaaaaaaaa', 'abcabcabcabc',
-      '1234567890', 'asdfghjkl', 'monkey2024', 'Dragon!', 'iloveyou', 'zxcvbnm,./', 'summer2024!',
-      'qazwsxedc', 'a'.repeat(1000), '12345678', 'letmein1',
+      '',
+      'a',
+      'password',
+      'Password1',
+      'P@ssw0rd',
+      'qwerty123',
+      'aaaaaaaaaaaa',
+      'abcabcabcabc',
+      '1234567890',
+      'asdfghjkl',
+      'monkey2024',
+      'Dragon!',
+      'iloveyou',
+      'zxcvbnm,./',
+      'summer2024!',
+      'qazwsxedc',
+      'a'.repeat(1000),
+      '12345678',
+      'letmein1',
     ]) {
       const s = passwordStrength(pw);
       expect(s.blocked, pw).toBe(true);
@@ -16,7 +32,12 @@ describe('passwordStrength', () => {
   });
 
   it('accepts long passphrases and random strings', () => {
-    for (const pw of ['correct horse battery staple', 'violet-anchor-47-harbour', 'Xk9#mQ2$vL7p', 'நீலவானம் கடல் 47 மலை']) {
+    for (const pw of [
+      'correct horse battery staple',
+      'violet-anchor-47-harbour',
+      'Xk9#mQ2$vL7p',
+      'நீலவானம் கடல் 47 மலை',
+    ]) {
       const s = passwordStrength(pw);
       expect(s.blocked, pw).toBe(false);
       expect(s.score, pw).toBeGreaterThanOrEqual(3);

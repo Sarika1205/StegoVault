@@ -12,7 +12,7 @@
     "test": "vitest run --configLoader native",
     "test:interop": "vitest run --configLoader native test/interop",
     "typecheck": "tsc --noEmit -p .",
-    "bench": "node --experimental-strip-types bench/bench.ts"
+    "bench": "tsc -p bench && node dist/bench/bench/bench.js"
   },
   "dependencies": {
     "@noble/hashes": "^2.5.1",

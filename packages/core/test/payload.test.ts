@@ -16,8 +16,18 @@ describe('payload container', () => {
     { kind: 'text', text: 'hello' },
     { kind: 'text', text: 'வணக்கம் உலகம் 🌏 '.repeat(40) },
     { kind: 'text', text: '\ufeffBOM kept' },
-    { kind: 'file', name: 'notes.txt', mime: 'text/plain', bytes: new TextEncoder().encode('x'.repeat(5000)) },
-    { kind: 'file', name: 'கோப்பு.bin', mime: 'application/octet-stream', bytes: new Uint8Array([0, 1, 2, 255]) },
+    {
+      kind: 'file',
+      name: 'notes.txt',
+      mime: 'text/plain',
+      bytes: new TextEncoder().encode('x'.repeat(5000)),
+    },
+    {
+      kind: 'file',
+      name: 'கோப்பு.bin',
+      mime: 'application/octet-stream',
+      bytes: new Uint8Array([0, 1, 2, 255]),
+    },
     { kind: 'file', name: '', mime: '', bytes: new Uint8Array(0) },
   ];
 
@@ -55,8 +65,13 @@ describe('payload container', () => {
   });
 
   it('file layout is exact', () => {
-    const b = encodePayload({ kind: 'file', name: 'a', mime: 'b/c', bytes: new Uint8Array([9]) }, 'never');
-    expect(Array.from(b)).toEqual([2, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0x61, 0, 3, 0x62, 0x2f, 0x63, 9]);
+    const b = encodePayload(
+      { kind: 'file', name: 'a', mime: 'b/c', bytes: new Uint8Array([9]) },
+      'never',
+    );
+    expect(Array.from(b)).toEqual([
+      2, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0x61, 0, 3, 0x62, 0x2f, 0x63, 9,
+    ]);
   });
 
   it('decodes deflate produced by zlib (as Python would)', () => {
@@ -106,8 +121,8 @@ describe('payload container', () => {
     expect(() =>
       encodePayload({ kind: 'file', name: 'x'.repeat(256), mime: 'a/b', bytes: new Uint8Array(1) }),
     ).toThrow(StegoError);
-    expect(() => encodePayload({ kind: 'file', name: 'x', mime: 'é', bytes: new Uint8Array(1) })).toThrow(
-      StegoError,
-    );
+    expect(() =>
+      encodePayload({ kind: 'file', name: 'x', mime: 'é', bytes: new Uint8Array(1) }),
+    ).toThrow(StegoError);
   });
 });

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { capacity, estimateFill, estimatePsnr, paddedPayloadSize, payloadSize, riskLevel } from '../src/capacity.js';
+import {
+  capacity,
+  estimateFill,
+  estimatePsnr,
+  paddedPayloadSize,
+  payloadSize,
+  riskLevel,
+} from '../src/capacity.js';
 import { StegoError } from '../src/errors.js';
 import { validateDimensions } from '../src/layout.js';
 
@@ -13,10 +20,18 @@ describe('capacity and estimates', () => {
   it('dimension limits', () => {
     expect(() => validateDimensions(16, 16)).not.toThrow();
     expect(() => validateDimensions(7071, 7071)).not.toThrow(); // 49.99 MP
-    expect(() => validateDimensions(10_000, 5_001)).toThrow(expect.objectContaining({ code: 'IMAGE_TOO_LARGE' }));
-    expect(() => validateDimensions(6000, 5000, 25_000_000)).toThrow(expect.objectContaining({ code: 'IMAGE_TOO_LARGE' }));
-    expect(() => validateDimensions(16, 15)).toThrow(expect.objectContaining({ code: 'IMAGE_TOO_SMALL' }));
-    expect(() => validateDimensions(16.5, 20)).toThrow(expect.objectContaining({ code: 'BAD_INPUT' }));
+    expect(() => validateDimensions(10_000, 5_001)).toThrow(
+      expect.objectContaining({ code: 'IMAGE_TOO_LARGE' }),
+    );
+    expect(() => validateDimensions(6000, 5000, 25_000_000)).toThrow(
+      expect.objectContaining({ code: 'IMAGE_TOO_LARGE' }),
+    );
+    expect(() => validateDimensions(16, 15)).toThrow(
+      expect.objectContaining({ code: 'IMAGE_TOO_SMALL' }),
+    );
+    expect(() => validateDimensions(16.5, 20)).toThrow(
+      expect.objectContaining({ code: 'BAD_INPUT' }),
+    );
   });
 
   it('payloadSize and padding', async () => {
@@ -31,7 +46,10 @@ describe('capacity and estimates', () => {
     const w = 1000;
     const h = 1000;
     const bits = 128 + 2 * 8 * (32 + 256 + 16);
-    expect(estimatePsnr(w, h, 10)).toBeCloseTo(10 * Math.log10((255 * 255) / (bits / 2 / (3 * w * h))), 6);
+    expect(estimatePsnr(w, h, 10)).toBeCloseTo(
+      10 * Math.log10((255 * 255) / (bits / 2 / (3 * w * h))),
+      6,
+    );
     expect(estimatePsnr(w, h, 100_000)).toBeLessThan(estimatePsnr(w, h, 10));
     expect(estimateFill(w, h, 10)).toBeCloseTo(bits / (3 * w * h));
   });

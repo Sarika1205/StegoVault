@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion -- hot loops index within checked bounds */
 /**
  * Keystream PRNG (FORMAT.md §4.1, §4.2): the AES-256-CTR keystream under a 32-byte key,
  * counter block starting at zero and incremented as a 128-bit big-endian integer.
@@ -21,9 +22,13 @@ function counterBlock(blockIndex: number): Uint8Array {
 
 export async function importAesCtrKey(key: Uint8Array): Promise<CryptoKey> {
   if (key.length !== 32) throw new RangeError('PRNG key must be 32 bytes');
-  return globalThis.crypto.subtle.importKey('raw', key as BufferSource, { name: 'AES-CTR' }, false, [
-    'encrypt',
-  ]);
+  return globalThis.crypto.subtle.importKey(
+    'raw',
+    key as BufferSource,
+    { name: 'AES-CTR' },
+    false,
+    ['encrypt'],
+  );
 }
 
 /** Raw keystream bytes [blockIndex·16, blockIndex·16 + length). `length` must be a multiple of 16. */
@@ -107,22 +112,38 @@ export class KeystreamPrng {
     return v;
   }
 
+  /** Hot-loop access: the current buffer (read-only by convention) and read position. */
+  get buffer(): Uint8Array {
+    return this.buf;
+  }
+
+  get position(): number {
+    return this.pos;
+  }
+
+  set position(p: number) {
+    if (p < this.pos || p > this.buf.length) throw new RangeError('bad keystream position');
+    this.pos = p;
+  }
+
   /**
    * Unbiased integer in [0, n), 1 ≤ n ≤ 2^32 (FORMAT.md §4.2).
+   * Implementation note: r < lim ⇔ (floor(r/n) + 1)·n ≤ 2^32 (lim is the largest multiple
+   * of n ≤ 2^32), which needs one exact double division instead of two modulo operations.
    * Returns -1 when the buffer runs dry; after `refill()` call again — rejected draws already
    * consumed stay consumed, which is exactly the rejection loop of the spec.
    */
   randBelow(n: number): number {
-    const lim = TWO_32 - (TWO_32 % n);
-    const view = this.view;
-    const end = this.buf.length - 4;
+    const b = this.buf;
+    const end = b.length - 4;
     let pos = this.pos;
     while (pos <= end) {
-      const r = view.getUint32(pos);
+      const r = ((b[pos]! << 24) | (b[pos + 1]! << 16) | (b[pos + 2]! << 8) | b[pos + 3]!) >>> 0;
       pos += 4;
-      if (r < lim) {
+      const q = Math.floor(r / n);
+      if ((q + 1) * n <= TWO_32) {
         this.pos = pos;
-        return r % n;
+        return r - q * n;
       }
     }
     this.pos = pos;

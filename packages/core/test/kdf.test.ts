@@ -38,14 +38,22 @@ describe('kdf', () => {
     const keys = deriveLaneKeys(master, 1);
     const ref = (info: string) =>
       Buffer.from(
-        hkdfSync('sha256', master, Buffer.alloc(32), Buffer.concat([Buffer.from(info), Buffer.from([1])]), 32),
+        hkdfSync(
+          'sha256',
+          master,
+          Buffer.alloc(32),
+          Buffer.concat([Buffer.from(info), Buffer.from([1])]),
+          32,
+        ),
       ).toString('hex');
     expect(Buffer.from(keys.kEnc).toString('hex')).toBe(ref('StegoVault/v2/enc/'));
     expect(Buffer.from(keys.kPerm).toString('hex')).toBe(ref('StegoVault/v2/perm/'));
     expect(Buffer.from(keys.kPm).toString('hex')).toBe(ref('StegoVault/v2/pm/'));
     // empty HKDF salt is equivalent to 32 zero bytes (RFC 5869)
     expect(Buffer.from(hkdfKey(master, laneInfo('enc', 1))).toString('hex')).toBe(
-      Buffer.from(hkdfSync('sha256', master, Buffer.alloc(0), laneInfo('enc', 1), 32)).toString('hex'),
+      Buffer.from(hkdfSync('sha256', master, Buffer.alloc(0), laneInfo('enc', 1), 32)).toString(
+        'hex',
+      ),
     );
   });
 

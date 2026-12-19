@@ -28,7 +28,13 @@ export {
   LANES,
 } from './layout.js';
 export type { Lane } from './layout.js';
-export { encodePayload, decodePayload, inflateCapped, paddedLength, padPayload } from './payload.js';
+export {
+  encodePayload,
+  decodePayload,
+  inflateCapped,
+  paddedLength,
+  padPayload,
+} from './payload.js';
 export {
   embedRaw,
   extractRaw,
@@ -39,6 +45,14 @@ export {
   samePassword,
 } from './stealth.js';
 export type { RawMessage, RawExtractResult } from './stealth.js';
-export { headerAad, bodyAad, gcmSeal, gcmOpen, importGcmKey, NONCE_HEADER, NONCE_BODY } from './aead.js';
+export {
+  headerAad,
+  bodyAad,
+  gcmSeal,
+  gcmOpen,
+  importGcmKey,
+  NONCE_HEADER,
+  NONCE_BODY,
+} from './aead.js';
 export { readPngHeader, hasPngSignature } from './png.js';
 export { streamBits } from './capacity.js';

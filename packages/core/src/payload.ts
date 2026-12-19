@@ -3,8 +3,7 @@ import { deflateSync, Inflate } from 'fflate';
 import { StegoError } from './errors.js';
 
 export type Payload =
-  | { kind: 'text'; text: string }
-  | { kind: 'file'; name: string; mime: string; bytes: Uint8Array };
+  { kind: 'text'; text: string } | { kind: 'file'; name: string; mime: string; bytes: Uint8Array };
 
 export type CompressMode = 'auto' | 'never';
 

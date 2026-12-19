@@ -1,5 +1,13 @@
 /** Stealth format v2: embed / extract (FORMAT.md §5–§8). */
-import { bodyAad, gcmOpen, gcmSeal, headerAad, importGcmKey, NONCE_BODY, NONCE_HEADER } from './aead.js';
+import {
+  bodyAad,
+  gcmOpen,
+  gcmSeal,
+  headerAad,
+  importGcmKey,
+  NONCE_BODY,
+  NONCE_HEADER,
+} from './aead.js';
 import { StegoError } from './errors.js';
 import type { RgbaImage } from './image.js';
 import { deriveLaneKeys, deriveMaster, passwordBytes, wipe, wipeLaneKeys } from './kdf.js';
@@ -195,13 +203,18 @@ export async function embedRaw(
     throw new StegoError('BAD_INPUT', 'Write exactly one message into each of lanes 1 and 2.');
   }
   for (const m of messages) {
-    if (m.password !== undefined) passwordBytes(m.password).fill(0); // validate early
+    if (m.password !== undefined)
+      passwordBytes(m.password).fill(0); // validate early
     else if (!(m.master instanceof Uint8Array) || m.master.length !== 32) {
       throw new StegoError('BAD_INPUT', 'Chaff master must be 32 bytes.');
     }
   }
   const [m0, m1] = messages as [RawMessage, RawMessage];
-  if (m0.password !== undefined && m1.password !== undefined && samePassword(m0.password, m1.password)) {
+  if (
+    m0.password !== undefined &&
+    m1.password !== undefined &&
+    samePassword(m0.password, m1.password)
+  ) {
     throw new StegoError('SAME_PASSWORD');
   }
   for (const m of messages) {
@@ -380,7 +393,11 @@ export async function extractRaw(
 }
 
 /** Extract and parse the message for `password`. Any failure is StegoError('NO_MESSAGE'). */
-export async function extract(img: RgbaImage, password: string, opts?: ExtractOptions): Promise<Payload> {
+export async function extract(
+  img: RgbaImage,
+  password: string,
+  opts?: ExtractOptions,
+): Promise<Payload> {
   const { payload } = await extractRaw(img, password, opts);
   try {
     return decodePayload(payload);

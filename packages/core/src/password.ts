@@ -25,7 +25,7 @@ const MAX_WORD = Math.max(...[...RANK.keys()].map((w) => w.length));
 const KEYBOARD_ROWS = [
   '`1234567890-=',
   'qwertyuiop[]\\',
-  'asdfghjkl;\'',
+  "asdfghjkl;'",
   'zxcvbnm,./',
   '1qaz2wsx3edc4rfv5tgb6yhn7ujm8ik,9ol.0p;/',
   'qazwsxedcrfvtgbyhnujmikolp',
@@ -35,8 +35,21 @@ const KEYBOARD_ROWS = [
 ];
 
 const LEET: Record<string, string> = {
-  '4': 'a', '@': 'a', '8': 'b', '3': 'e', '6': 'g', '1': 'i', '!': 'i', '|': 'i',
-  '0': 'o', '5': 's', '$': 's', '7': 't', '+': 't', '2': 'z', '9': 'g',
+  '4': 'a',
+  '@': 'a',
+  '8': 'b',
+  '3': 'e',
+  '6': 'g',
+  '1': 'i',
+  '!': 'i',
+  '|': 'i',
+  '0': 'o',
+  '5': 's',
+  $: 's',
+  '7': 't',
+  '+': 't',
+  '2': 'z',
+  '9': 'g',
 };
 
 type Kind = 'dictionary' | 'repeat' | 'sequence' | 'keyboard' | 'year' | 'bruteforce';
@@ -61,7 +74,9 @@ function charsetSize(s: string): number {
     else if (ch.charCodeAt(0) < 128) symbol = true;
     else other = true;
   }
-  return (lower ? 26 : 0) + (upper ? 26 : 0) + (digit ? 10 : 0) + (symbol ? 33 : 0) + (other ? 40 : 0);
+  return (
+    (lower ? 26 : 0) + (upper ? 26 : 0) + (digit ? 10 : 0) + (symbol ? 33 : 0) + (other ? 40 : 0)
+  );
 }
 
 function capitalVariations(word: string): number {
@@ -100,7 +115,12 @@ function dictionaryMatches(chars: string[]): Match[] {
       const rev = [...plain].reverse().join('');
       const rr = RANK.get(rev);
       if (rr !== undefined && rev !== plain) {
-        out.push({ i, j, guesses: Math.max(rr * 2 * capitalVariations(slice), 10), kind: 'dictionary' });
+        out.push({
+          i,
+          j,
+          guesses: Math.max(rr * 2 * capitalVariations(slice), 10),
+          kind: 'dictionary',
+        });
       }
     }
   }
@@ -118,7 +138,10 @@ function repeatMatches(chars: string[]): Match[] {
       if (len >= 2 * unit && (unit > 1 || len >= 3)) {
         const reps = Math.floor(len / unit);
         const end = i + reps * unit - 1;
-        const base = unit === 1 ? charsetSize(chars[i] ?? 'a') : charsetSize(chars.slice(i, i + unit).join('')) ** unit;
+        const base =
+          unit === 1
+            ? charsetSize(chars[i] ?? 'a')
+            : charsetSize(chars.slice(i, i + unit).join('')) ** unit;
         out.push({ i, j: end, guesses: Math.max(base * reps, 10), kind: 'repeat' });
       }
     }
@@ -137,7 +160,10 @@ function walkMatches(chars: string[]): Match[] {
           let len = 1;
           while (i + len < lower.length && seq[start + len] === lower[i + len]) len++;
           if (len >= 3) {
-            const kind: Kind = /^[0-9a-z]+$/.test(row) && (row.startsWith('abc') || row.startsWith('098')) ? 'sequence' : 'keyboard';
+            const kind: Kind =
+              /^[0-9a-z]+$/.test(row) && (row.startsWith('abc') || row.startsWith('098'))
+                ? 'sequence'
+                : 'keyboard';
             out.push({ i, j: i + len - 1, guesses: Math.max(len * 50, 50), kind });
           }
           start = seq.indexOf(lower[i] ?? '', start + 1);
@@ -152,8 +178,13 @@ function walkMatches(chars: string[]): Match[] {
     const d = b - a;
     if (d === 0 || Math.abs(d) > 2) continue;
     let j = i + 1;
-    while (j + 1 < chars.length && (chars[j + 1]?.charCodeAt(0) ?? 0) - (chars[j]?.charCodeAt(0) ?? 0) === d) j++;
-    if (j - i + 1 >= 3) out.push({ i, j, guesses: Math.max((j - i + 1) * 26, 50), kind: 'sequence' });
+    while (
+      j + 1 < chars.length &&
+      (chars[j + 1]?.charCodeAt(0) ?? 0) - (chars[j]?.charCodeAt(0) ?? 0) === d
+    )
+      j++;
+    if (j - i + 1 >= 3)
+      out.push({ i, j, guesses: Math.max((j - i + 1) * 26, 50), kind: 'sequence' });
   }
   return out;
 }
@@ -239,7 +270,8 @@ export function passwordStrength(pw: string): PasswordStrength {
   } else if (patterns.has('sequence')) {
     feedback = 'Sequences like "abc" or "1234" are easy to guess.';
   } else if (patterns.has('dictionary')) {
-    feedback = 'A common word with a few digits or symbols is still easy to guess. Add more unrelated words.';
+    feedback =
+      'A common word with a few digits or symbols is still easy to guess. Add more unrelated words.';
   } else if (patterns.has('year')) {
     feedback = 'Years and dates are easy to guess.';
   } else if (score <= 1) {

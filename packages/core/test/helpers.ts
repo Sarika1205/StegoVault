@@ -6,7 +6,8 @@ export function gradCover(w: number, h: number): RgbaImage {
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const p = 4 * (y * w + x);
-      for (let c = 0; c < 3; c++) data[p + c] = (x * 7 + y * 13 + c * 31 + ((x * y) % 17) * 5) % 256;
+      for (let c = 0; c < 3; c++)
+        data[p + c] = (x * 7 + y * 13 + c * 31 + ((x * y) % 17) * 5) % 256;
       data[p + 3] = 255;
     }
   }

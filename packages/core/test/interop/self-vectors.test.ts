@@ -45,7 +45,9 @@ describe('self vectors (node:crypto)', () => {
         ['pm', k.kPm],
       ] as const) {
         const info = Buffer.concat([Buffer.from(`StegoVault/v2/${purpose}/`), Buffer.from([lane])]);
-        expect(hex(got)).toBe(Buffer.from(hkdfSync('sha256', master, Buffer.alloc(32), info, 32)).toString('hex'));
+        expect(hex(got)).toBe(
+          Buffer.from(hkdfSync('sha256', master, Buffer.alloc(32), info, 32)).toString('hex'),
+        );
       }
     }
   });

@@ -1,7 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vitest/config';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -14,7 +13,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 function tsResolver() {
   const isFile = (p) => existsSync(p) && statSync(p).isFile();
   const pick = (base) => {
-    for (const c of [base, base.replace(/\.js$/, '.ts'), `${base}.ts`, path.join(base, 'index.ts')]) {
+    for (const c of [
+      base,
+      base.replace(/\.js$/, '.ts'),
+      `${base}.ts`,
+      path.join(base, 'index.ts'),
+    ]) {
       if (isFile(c)) return c;
     }
     return null;
@@ -30,13 +34,16 @@ function tsResolver() {
       }
       if (!importer || !(clean.startsWith('./') || clean.startsWith('../'))) return null;
       const imp = importer.split('?')[0] ?? importer;
-      const dir = imp.startsWith('/') && !isFile(imp) ? path.dirname(path.join(here, imp)) : path.dirname(imp);
+      const dir =
+        imp.startsWith('/') && !isFile(imp)
+          ? path.dirname(path.join(here, imp))
+          : path.dirname(imp);
       return pick(path.resolve(dir, clean));
     },
   };
 }
 
-export default defineConfig({
+export default {
   root: here,
   plugins: [tsResolver()],
   test: {
@@ -44,4 +51,4 @@ export default defineConfig({
     testTimeout: 120_000,
     hookTimeout: 120_000,
   },
-});
+};

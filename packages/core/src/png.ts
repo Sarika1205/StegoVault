@@ -34,7 +34,9 @@ function unsupported(msg?: string): StegoError {
 }
 
 function u32(b: Uint8Array, o: number): number {
-  return (((b[o] ?? 0) << 24) | ((b[o + 1] ?? 0) << 16) | ((b[o + 2] ?? 0) << 8) | (b[o + 3] ?? 0)) >>> 0;
+  return (
+    (((b[o] ?? 0) << 24) | ((b[o + 1] ?? 0) << 16) | ((b[o + 2] ?? 0) << 8) | (b[o + 3] ?? 0)) >>> 0
+  );
 }
 
 function typeOf(b: Uint8Array, o: number): string {
@@ -47,7 +49,8 @@ export function hasPngSignature(bytes: Uint8Array): boolean {
 
 /** Parse and validate IHDR only (cheap). Throws UNSUPPORTED_FORMAT / IMAGE_TOO_*. */
 export function readPngHeader(bytes: Uint8Array): PngHeader {
-  if (!(bytes instanceof Uint8Array) || !hasPngSignature(bytes)) throw unsupported('Not a PNG file.');
+  if (!(bytes instanceof Uint8Array) || !hasPngSignature(bytes))
+    throw unsupported('Not a PNG file.');
   if (bytes.length < 33 || u32(bytes, 8) !== 13 || typeOf(bytes, 12) !== 'IHDR') {
     throw unsupported('Missing PNG header.');
   }
@@ -59,8 +62,10 @@ export function readPngHeader(bytes: Uint8Array): PngHeader {
   validateDimensions(width, height);
   const allowed = ALLOWED_DEPTHS[colorType];
   if (!allowed || !allowed.includes(depth)) throw unsupported('Unsupported PNG colour type.');
-  if (bytes[26] !== 0 || bytes[27] !== 0 || interlace > 1) throw unsupported('Unsupported PNG method.');
-  if (interlace === 1 && depth < 8) throw unsupported('Interlaced low-bit-depth PNG is not supported.');
+  if (bytes[26] !== 0 || bytes[27] !== 0 || interlace > 1)
+    throw unsupported('Unsupported PNG method.');
+  if (interlace === 1 && depth < 8)
+    throw unsupported('Interlaced low-bit-depth PNG is not supported.');
   return { width, height, depth, colorType, interlace };
 }
 
