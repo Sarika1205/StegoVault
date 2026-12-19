@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.1.0] - 2026-12-19
+
+### Changed
+- New dark "terminal" design for the website and the extension, plus a new geometric logo
+  (an image frame with one hidden pixel). Readings now show as a monospace HUD and progress
+  as log lines; revealed messages get a decrypt-style animation (off under reduced motion).
+- The repository was renamed to StegoVault. The live site is now https://sarika1205.github.io/StegoVault/,
+  with a mirror on Vercel.
+
+### Removed
+- The Tamil translation and the light theme. The app is English-only and dark-only.
+
+### Added
+- Vercel deployment config with security headers (CSP incl. `frame-ancestors 'none'`, HSTS,
+  nosniff, no-referrer).
+
 ## [2.0.0] - 2026-12-19
 
 A rewrite. v0 was two Python scripts (XOR + sequential LSB); v2 is a specified,
