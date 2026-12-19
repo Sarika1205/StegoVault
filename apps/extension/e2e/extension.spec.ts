@@ -304,7 +304,7 @@ test('popup offers the full app and the file-based pages', async () => {
   await page.goto(`chrome-extension://${extId}/pages/popup.html`);
   await expect(page.locator('#open-app')).toHaveAttribute(
     'href',
-    'https://sarika1205.github.io/hide-text-in-image-steganography-lsb-xor/',
+    'https://sarika1205.github.io/StegoVault/',
   );
   await expect(page.locator('#reveal-file')).toBeVisible();
   await page.close();

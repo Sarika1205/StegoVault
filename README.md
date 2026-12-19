@@ -6,7 +6,7 @@ specified format.
 
 ![Hiding a message in a photo, then revealing it](apps/web/docs-screens/hero.gif)
 
-Live demo: <https://sarika1205.github.io/hide-text-in-image-steganography-lsb-xor/>
+Live demo: <https://sarika1205.github.io/StegoVault/>
 
 | | |
 |---|---|
