@@ -4,6 +4,9 @@
  * an optional permission, requested per origin with a user gesture.
  */
 
+/** Release version of the extension (package.json keeps the workspace's dev version). */
+export const VERSION = '2.1.0';
+
 export const PERMISSIONS = ['contextMenus', 'activeTab'];
 export const CSP = "script-src 'self'; object-src 'none'";
 export const GECKO_ID = 'stegovault@sarika1205.github.io';
@@ -22,7 +25,7 @@ export function manifestVersion(pkgVersion) {
   return `${m[1]}.${m[2]}.${m[3]}`;
 }
 
-export function buildManifest(target, pkgVersion) {
+export function buildManifest(target, pkgVersion = VERSION) {
   const base = {
     manifest_version: 3,
     name: '__MSG_extName__',

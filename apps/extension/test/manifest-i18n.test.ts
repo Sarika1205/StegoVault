@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain JS build helper, no type declarations
-import { buildManifest, manifestVersion } from '../scripts/manifest.mjs';
+import { VERSION, buildManifest, manifestVersion } from '../scripts/manifest.mjs';
 import en from '../src/i18n/en.json';
 import enLocale from '../public/_locales/en/messages.json';
 import { t } from '../src/i18n';
@@ -29,6 +29,11 @@ describe('manifest', () => {
     const ff = buildManifest('firefox', '2.0.0');
     expect(ff.background).toEqual({ scripts: ['background.js'] });
     expect(ff.browser_specific_settings.gecko.id).toBe('stegovault@sarika1205.github.io');
+  });
+
+  it('defaults to the 2.1.0 release version', () => {
+    expect(VERSION).toBe('2.1.0');
+    expect(buildManifest('chrome').version).toBe('2.1.0');
   });
 
   it('strips pre-release suffixes from the version', () => {
