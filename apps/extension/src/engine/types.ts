@@ -60,9 +60,15 @@ export interface Engine {
     password: string,
     opts?: { onProgress?: (f: number, stage: 'kdf' | 'extract') => void },
   ): Promise<Payload>;
-  capacity(width: number, height: number, deniable?: boolean): number;
+  /** Max unpadded payload bytes per message (the same for single and deniable mode). */
+  capacity(width: number, height: number): number;
+  /** Encoded payload size *before* padding. */
   payloadSize(payload: Payload, compress?: 'auto' | 'never'): Promise<number>;
+  /** Both take the unpadded size; padding and the second lane are accounted for inside. */
   estimatePsnr(width: number, height: number, payloadBytes: number): number;
+  estimateFill(width: number, height: number, payloadBytes: number): number;
+  /** Reduce an untrusted (sender-chosen) file name to one safe path component. */
+  safeFileName(name: string, fallback?: string): string;
   riskLevel(fill: number): Risk;
   passwordStrength(pw: string): PasswordStrength;
 }

@@ -1,10 +1,7 @@
 /**
  * Engine boundary. The whole extension imports the core only through this file.
- *
- * To switch to the real core, change the next line to:
- *   import * as impl from '@stegovault/core';
  */
-import * as impl from './stub-core';
+import * as impl from '@stegovault/core';
 import type { Engine, StegoErrorCode } from './types';
 
 export type * from './types';
