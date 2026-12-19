@@ -64,12 +64,7 @@ function showPayload(p: Payload): void {
       'div',
       { class: 'found' },
       h('h2', {}, t('revealFile')),
-      h(
-        'p',
-        { class: 'mono' },
-        icon('file'),
-        ` ${name} · ${p.bytes.length.toLocaleString()} B`,
-      ),
+      h('p', { class: 'mono' }, icon('file'), ` ${name} · ${p.bytes.length.toLocaleString()} B`),
       h(
         'a',
         { class: 'btn', href: downloadUrl, download: name, id: 'download-file' },

@@ -107,7 +107,11 @@ async function handle(
       const p = await engine.extract(requireImage(), req.password, { onProgress: progress });
       // Sender-chosen name and type are untrusted: sanitize the name, offer only raw bytes.
       return p.kind === 'file'
-        ? { ...p, name: engine.safeFileName(p.name, 'hidden-file'), mime: 'application/octet-stream' }
+        ? {
+            ...p,
+            name: engine.safeFileName(p.name, 'hidden-file'),
+            mime: 'application/octet-stream',
+          }
         : p;
     }
   }

@@ -28,7 +28,12 @@ export type Request =
   | { op: 'load'; bytes: Uint8Array }
   | { op: 'estimate'; payload: Payload; decoy?: Payload }
   | { op: 'strength'; password: string }
-  | { op: 'hide'; password: string; payload: Payload; decoy?: { password: string; payload: Payload } }
+  | {
+      op: 'hide';
+      password: string;
+      payload: Payload;
+      decoy?: { password: string; payload: Payload };
+    }
   | { op: 'reveal'; password: string };
 
 export interface ResponseMap {

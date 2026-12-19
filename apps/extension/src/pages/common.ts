@@ -1,4 +1,3 @@
-import { IS_STUB } from '../engine';
 import { applyI18n, setLocale, t, type MessageKey } from '../i18n';
 import { getBrowser } from '../shared/browser';
 import {
@@ -22,10 +21,6 @@ export function initPage(): void {
   const lang = setLocale(b?.i18n.getUILanguage() ?? navigator.language);
   document.documentElement.lang = lang;
   applyI18n();
-  if (IS_STUB) {
-    const banner = h('p', { class: 'stub-banner', role: 'note' }, icon('warn'), t('stubBanner'));
-    document.body.prepend(banner);
-  }
 }
 
 export function errorMessage(code: WorkerErrorCode | string): string {
