@@ -15,3 +15,6 @@ test-results/
 /bench-out/
 .claude/
 .npmlog-*
+
+.vercel
+.env*
