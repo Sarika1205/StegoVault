@@ -1,0 +1,109 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Unprivileged: installs dependencies and builds. No write token, no OIDC token.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Set reproducible-build environment
+        run: |
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+          echo "TZ=UTC" >> "$GITHUB_ENV"
+          echo "TAG=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+      - run: npm ci
+      - name: Build website and extension
+        run: |
+          npm run build -w @stegovault/web
+          npm run build -w @stegovault/extension
+      - name: Package deterministic zips
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          pack() { # pack <dir> <zip>: sorted entries, fixed mtimes, no extra attributes
+            (cd "$1" \
+              && find . -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} + \
+              && find . -type f | LC_ALL=C sort | zip -X -D -q "$2" -@)
+          }
+          pack apps/extension/dist-chrome  "$PWD/out/stegovault-extension-chrome-${TAG}.zip"
+          pack apps/extension/dist-firefox "$PWD/out/stegovault-extension-firefox-${TAG}.zip"
+          pack apps/web/dist               "$PWD/out/stegovault-web-${TAG}.zip"
+      - name: Build Python sdist and wheel
+        run: |
+          python -m pip install "build==1.6.1"
+          python -m build python --outdir out
+      - name: Release notes from CHANGELOG.md
+        run: |
+          version="${TAG#v}"
+          awk -v v="$version" '
+            /^## \[/ { if (p) exit; if (index($0, "[" v "]")) p = 1 }
+            p' CHANGELOG.md > out/RELEASE_NOTES.md
+          if [ ! -s out/RELEASE_NOTES.md ]; then
+            echo "::error::No '## [${version}]' section found in CHANGELOG.md"
+            exit 1
+          fi
+          cat out/RELEASE_NOTES.md
+      - name: Checksums
+        working-directory: out
+        run: |
+          sha256sum -- *.zip *.whl *.tar.gz > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Privileged: only attests and publishes the files built above.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the GitHub release
+      id-token: write # build-provenance attestation (Sigstore)
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: out
+      - name: Verify checksums
+        working-directory: out
+        run: sha256sum -c SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: out/SHA256SUMS.txt
+      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        with:
+          body_path: out/RELEASE_NOTES.md
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+          files: |
+            out/*.zip
+            out/*.whl
+            out/*.tar.gz
+            out/SHA256SUMS.txt
