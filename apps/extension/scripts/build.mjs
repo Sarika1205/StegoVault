@@ -87,10 +87,7 @@ for (const [dir, target] of [
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), buf);
   }
-  writeFileSync(
-    join(dir, 'manifest.json'),
-    JSON.stringify(buildManifest(target), null, 2) + '\n',
-  );
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify(buildManifest(target), null, 2) + '\n');
 }
 process.stdout.write(
   `built dist-chrome/ and dist-firefox/: ${[...files.keys()].sort().join(', ')}\n`,
