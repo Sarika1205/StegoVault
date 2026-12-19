@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-/* global process, console, localStorage, URL */
+/* global process, console, localStorage, URL, document, scrollTo */
 /**
- * Design review screenshots: desktop light, desktop dark, mobile, plus the
- * result state. Needs a server on :4173 (node scripts/serve.mjs) and a build.
+ * Design review screenshots: every page on desktop, the hide result, a
+ * revealed message, the intro, and mobile. Needs a server on :4173 (node scripts/serve.mjs) and a build.
  *
  *   node scripts/screens.mjs [outDir]
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, devices } from '@playwright/test';
@@ -21,18 +21,16 @@ const browser = await chromium.launch(
 async function session(
   name,
   ctxOpts,
-  { dark = false, result = false, intro = false, tab = 'hide', lang = 'en', full = true } = {},
+  { result = false, intro = false, tab = 'hide', full = true } = {},
 ) {
-  const ctx = await browser.newContext({ ...ctxOpts, colorScheme: dark ? 'dark' : 'light' });
-  await ctx.addInitScript(
-    ([intro, lang]) => {
-      if (!intro) localStorage.setItem('sv.intro.v1', 'done');
-      localStorage.setItem('sv.lang', lang);
-    },
-    [intro, lang],
-  );
+  const ctx = await browser.newContext({ ...ctxOpts, colorScheme: 'dark' });
+  await ctx.addInitScript((intro) => {
+    if (!intro) localStorage.setItem('sv.intro.v1', 'done');
+  }, intro);
   const page = await ctx.newPage();
   page.on('console', (m) => m.type() === 'error' && console.error('console:', m.text()));
+  const reveal = tab === 'reveal';
+  if (reveal) tab = 'hide';
   await page.goto(URL_ + `#/${tab}`);
   if (intro) {
     await page.waitForSelector('dialog[open]');
@@ -51,11 +49,28 @@ async function session(
     await page.locator('#hide-pw').fill('copper lantern orchard midnight');
     await page.locator('#hide-pw2').fill('copper lantern orchard midnight');
     await page.waitForTimeout(600);
-    if (result) {
+    if (result || reveal) {
       await page.getByTestId('hide-btn').click();
       await page.waitForSelector('[data-testid="detect-table"]', { timeout: 30000 });
       await page.waitForTimeout(300);
     }
+  }
+  if (reveal) {
+    // Download the freshly made PNG, then open it on the Reveal page.
+    const [dl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByTestId('download').click(),
+    ]);
+    const png = resolve(out, 'north-gate.png');
+    await dl.saveAs(png);
+    await page.getByRole('link', { name: 'Reveal' }).click();
+    await page.locator('#reveal-image-file').setInputFiles(png);
+    rmSync(png);
+    await page.waitForSelector('[data-page="reveal"] .print canvas');
+    await page.locator('#reveal-pw').fill('copper lantern orchard midnight');
+    await page.getByTestId('reveal-btn').click();
+    await page.waitForSelector('[data-testid="revealed-text"]', { timeout: 30000 });
+    await page.waitForTimeout(1500);
   }
   if (tab === 'mark') {
     await page.getByRole('button', { name: /sample/i }).click();
@@ -67,6 +82,11 @@ async function session(
     await page.waitForSelector('[data-testid="mark-download-jpeg"]', { timeout: 30000 });
     await page.waitForTimeout(300);
   }
+  await page.evaluate(() => {
+    document.activeElement?.blur();
+    scrollTo(0, 0);
+  });
+  await page.waitForTimeout(100);
   await page.screenshot({
     path: resolve(out, `${name}.jpg`),
     fullPage: full,
@@ -77,17 +97,14 @@ async function session(
 }
 
 const desktop = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
-await session('desktop-light', desktop);
-await session('desktop-dark', desktop, { dark: true });
-
+const mobile = { ...devices['Pixel 7'], deviceScaleFactor: 2 };
+await session('desktop-hide', desktop);
 await session('desktop-result', desktop, { result: true });
-await session('desktop-result-dark', desktop, { result: true, dark: true });
 await session('desktop-reveal', desktop, { tab: 'reveal' });
+await session('desktop-mark', desktop, { tab: 'mark' });
 await session('desktop-how', desktop, { tab: 'how' });
-await session('mark-light', desktop, { tab: 'mark' });
 await session('desktop-intro', desktop, { intro: true });
-await session('desktop-tamil', desktop, { lang: 'ta' });
-await session('mobile', { ...devices['Pixel 7'], deviceScaleFactor: 2 });
-await session('mobile-result', { ...devices['Pixel 7'], deviceScaleFactor: 2 }, { result: true });
+await session('mobile', mobile);
+await session('mobile-result', mobile, { result: true });
 await browser.close();
 console.warn('screens in', out);

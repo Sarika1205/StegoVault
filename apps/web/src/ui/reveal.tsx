@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import { Icon } from './icons';
 import { Entry, Note, PasswordField, StageProgress } from './parts';
 import { ImageMeta, ImagePicker } from './picker';
+import { Scramble } from './scramble';
 import { useImage } from './useImage';
 import { isAbort, useObjectUrl } from './util';
 
@@ -109,6 +110,7 @@ export function RevealPage(props: {
         <Entry
           no={1}
           label={t('reveal.entry.image')}
+          hint={t('reveal.hint.image')}
           id="reveal-image"
           state={ready ? 'done' : 'active'}
           meta={<ImageMeta state={img.state} showRoom={false} />}
@@ -121,7 +123,13 @@ export function RevealPage(props: {
           )}
         </Entry>
 
-        <Entry no={2} label={t('reveal.entry.key')} id="reveal-key" state={pw ? 'done' : 'idle'}>
+        <Entry
+          no={2}
+          label={t('reveal.entry.key')}
+          hint={t('reveal.hint.key')}
+          id="reveal-key"
+          state={pw ? 'done' : 'idle'}
+        >
           <form
             class="reveal-form"
             onSubmit={(e) => {
@@ -171,6 +179,7 @@ export function RevealPage(props: {
         <Entry
           no={3}
           label={t('reveal.entry.result')}
+          hint={t('reveal.hint.result')}
           id="reveal-result"
           state={phase.kind === 'done' ? 'done' : 'idle'}
         >
@@ -182,7 +191,10 @@ export function RevealPage(props: {
             data-testid="reveal-outcome"
           >
             {phase.kind === 'idle' || phase.kind === 'working' ? (
-              <p class="slip slip--empty muted">{t('reveal.empty')}</p>
+              <p class="slip slip--empty muted">
+                {phase.kind === 'working' ? t('reveal.decrypting') : t('reveal.empty')}
+                <span class="caret" aria-hidden="true" />
+              </p>
             ) : phase.kind === 'fail' ? (
               <div class="slip slip--fail" role="alert">
                 <p class="slip-fail-title">
@@ -193,9 +205,7 @@ export function RevealPage(props: {
               </div>
             ) : phase.payload.kind === 'text' ? (
               <div class="slip">
-                <pre class="slip-text" data-testid="revealed-text">
-                  {phase.payload.text}
-                </pre>
+                <Scramble text={phase.payload.text} testId="revealed-text" />
                 <div class="row gap-s">
                   <button
                     type="button"
