@@ -33,7 +33,13 @@ export function Entry(props: {
 }
 
 /** Draws an ImageBitmap into a canvas, downscaled to at most `max` px on the long side. */
-export function BitmapCanvas(props: { bitmap: ImageBitmap | null; max?: number; class?: string; label?: string; pixelated?: boolean }) {
+export function BitmapCanvas(props: {
+  bitmap: ImageBitmap | null;
+  max?: number;
+  class?: string;
+  label?: string;
+  pixelated?: boolean;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const max = props.max ?? 1600;
   useEffect(() => {
@@ -117,7 +123,10 @@ export function StrengthMeter({ strength, id }: { strength: PasswordStrength | n
         ? t('pw.advice.fair')
         : t('pw.advice.good');
   return (
-    <div class={`strength strength--${strength ? (strength.blocked ? 'blocked' : `s${score}`) : 'none'}`} id={id}>
+    <div
+      class={`strength strength--${strength ? (strength.blocked ? 'blocked' : `s${score}`) : 'none'}`}
+      id={id}
+    >
       <div class="strength-ticks" aria-hidden="true">
         {[0, 1, 2, 3, 4].map((i) => (
           <span class={`tick${i <= score ? ' on' : ''}`} key={i} />
@@ -125,7 +134,9 @@ export function StrengthMeter({ strength, id }: { strength: PasswordStrength | n
       </div>
       <p class="strength-text" aria-live="polite">
         {strength && (
-          <span class="mono strength-label">{t('pw.strength', { label: t(`pw.score.${strength.score}` as 'pw.score.0') })} · </span>
+          <span class="mono strength-label">
+            {t('pw.strength', { label: t(`pw.score.${strength.score}` as 'pw.score.0') })} ·{' '}
+          </span>
         )}
         {advice}
       </p>
@@ -133,7 +144,10 @@ export function StrengthMeter({ strength, id }: { strength: PasswordStrength | n
   );
 }
 
-const STAGE_KEY: Record<ProgressStage, 'stage.kdf' | 'stage.encrypt' | 'stage.embed' | 'stage.extract' | 'stage.decode'> = {
+const STAGE_KEY: Record<
+  ProgressStage,
+  'stage.kdf' | 'stage.encrypt' | 'stage.embed' | 'stage.extract' | 'stage.decode'
+> = {
   kdf: 'stage.kdf',
   encrypt: 'stage.encrypt',
   embed: 'stage.embed',
@@ -142,15 +156,25 @@ const STAGE_KEY: Record<ProgressStage, 'stage.kdf' | 'stage.encrypt' | 'stage.em
 };
 
 /** Staged progress: a row of stages, the current one with a bar. */
-export function StageProgress(props: { stages: ProgressStage[]; current: ProgressStage | null; fraction: number }) {
+export function StageProgress(props: {
+  stages: ProgressStage[];
+  current: ProgressStage | null;
+  fraction: number;
+}) {
   const { t, pct } = useI18n();
   const idx = props.current ? props.stages.indexOf(props.current) : -1;
-  const overall = props.stages.length ? (Math.max(0, idx) + (idx >= 0 ? props.fraction : 0)) / props.stages.length : 0;
+  const overall = props.stages.length
+    ? (Math.max(0, idx) + (idx >= 0 ? props.fraction : 0)) / props.stages.length
+    : 0;
   return (
     <div class="stages">
       <ol class="stage-list">
         {props.stages.map((s, i) => (
-          <li class={`stage ${i < idx ? 'done' : i === idx ? 'now' : 'todo'}`} key={s} aria-current={i === idx ? 'step' : undefined}>
+          <li
+            class={`stage ${i < idx ? 'done' : i === idx ? 'now' : 'todo'}`}
+            key={s}
+            aria-current={i === idx ? 'step' : undefined}
+          >
             <Icon name={i < idx ? 'check' : 'empty'} size={16} />
             <span>{t(STAGE_KEY[s])}</span>
           </li>
@@ -162,7 +186,14 @@ export function StageProgress(props: { stages: ProgressStage[]; current: Progres
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(overall * 100)}
-        aria-valuetext={props.current ? t('stage.progress', { stage: t(STAGE_KEY[props.current]), pct: pct(props.fraction, 0) }) : undefined}
+        aria-valuetext={
+          props.current
+            ? t('stage.progress', {
+                stage: t(STAGE_KEY[props.current]),
+                pct: pct(props.fraction, 0),
+              })
+            : undefined
+        }
       >
         <BarFill fraction={overall} />
       </div>
@@ -180,7 +211,12 @@ export function BarFill({ fraction, class: cls }: { fraction: number; class?: st
   return <span ref={ref} class={`bar-fill${cls ? ` ${cls}` : ''}`} />;
 }
 
-export function Note(props: { icon?: 'alert' | 'file' | 'lock' | 'mask'; tone?: 'signal' | 'plain'; children: ComponentChildren; id?: string }) {
+export function Note(props: {
+  icon?: 'alert' | 'file' | 'lock' | 'mask';
+  tone?: 'signal' | 'plain';
+  children: ComponentChildren;
+  id?: string;
+}) {
   return (
     <div class={`note note--${props.tone ?? 'plain'}`} id={props.id}>
       <Icon name={props.icon ?? 'alert'} size={18} />

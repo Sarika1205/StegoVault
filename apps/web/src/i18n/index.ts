@@ -7,10 +7,11 @@ export type Lang = 'en' | 'ta';
 export type Key = keyof typeof en;
 export type Params = Record<string, string | number>;
 
-export const LANGS: Record<Lang, { label: string; native: string; dict: Record<string, string> }> = {
-  en: { label: 'English', native: 'EN', dict: en },
-  ta: { label: 'தமிழ்', native: 'த', dict: ta },
-};
+export const LANGS: Record<Lang, { label: string; native: string; dict: Record<string, string> }> =
+  {
+    en: { label: 'English', native: 'EN', dict: en },
+    ta: { label: 'தமிழ்', native: 'த', dict: ta },
+  };
 
 const STORAGE_KEY = 'sv.lang';
 
@@ -21,7 +22,9 @@ export function initialLang(): Lang {
   } catch {
     /* storage may be unavailable */
   }
-  return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('ta') ? 'ta' : 'en';
+  return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('ta')
+    ? 'ta'
+    : 'en';
 }
 
 export function saveLang(lang: Lang): void {
@@ -57,7 +60,11 @@ export function makeI18n(lang: Lang, setLang: (l: Lang) => void): I18n {
   const num = (n: number, digits = 0) => {
     let f = nf.get(digits);
     if (!f) {
-      f = new Intl.NumberFormat(locale, { maximumFractionDigits: digits, minimumFractionDigits: digits, numberingSystem: 'latn' });
+      f = new Intl.NumberFormat(locale, {
+        maximumFractionDigits: digits,
+        minimumFractionDigits: digits,
+        numberingSystem: 'latn',
+      });
       nf.set(digits, f);
     }
     return f.format(n);
@@ -68,7 +75,8 @@ export function makeI18n(lang: Lang, setLang: (l: Lang) => void): I18n {
     setLang,
     t,
     num,
-    pct: (fraction, digits = 1) => `${num(fraction * 100, fraction < 0.1 && digits < 2 ? 2 : digits)}%`,
+    pct: (fraction, digits = 1) =>
+      `${num(fraction * 100, fraction < 0.1 && digits < 2 ? 2 : digits)}%`,
     bytes: (n) =>
       n < 1024
         ? t('unit.B', { n: num(n) })

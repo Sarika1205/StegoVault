@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global process, console, URL */
 /**
  * Tiny static server for dist/ (used by the Playwright e2e tests and for local
  * previews where `vite preview` is unavailable). Serves under a sub-path to
@@ -52,4 +53,6 @@ createServer((req, res) => {
     'x-content-type-options': 'nosniff',
   });
   createReadStream(path).pipe(res);
-}).listen(port, '127.0.0.1', () => console.log(`serving ${root} at http://127.0.0.1:${port}${base}`));
+}).listen(port, '127.0.0.1', () =>
+  console.warn(`serving ${root} at http://127.0.0.1:${port}${base}`),
+);

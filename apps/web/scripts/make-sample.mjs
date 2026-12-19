@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global process, console, Buffer */
 /**
  * Renders the built-in sample cover: an original, procedurally generated
  * landscape (layered value-noise ridges, sky, field, film grain). No third-party
@@ -37,14 +38,20 @@ const GRAD = Float32Array.from({ length: 256 }, () => rand());
 const fade = (t) => t * t * (3 - 2 * t);
 const lerp = (a, b, t) => a + (b - a) * t;
 function value2(x, y) {
-  const xi = Math.floor(x), yi = Math.floor(y);
-  const xf = x - xi, yf = y - yi;
+  const xi = Math.floor(x),
+    yi = Math.floor(y);
+  const xf = x - xi,
+    yf = y - yi;
   const h = (i, j) => GRAD[PERM[(PERM[(xi + i) & 255] + yi + j) & 255]];
-  const u = fade(xf), v = fade(yf);
+  const u = fade(xf),
+    v = fade(yf);
   return lerp(lerp(h(0, 0), h(1, 0), u), lerp(h(0, 1), h(1, 1), u), v);
 }
 function fbm(x, y, oct = 5, lac = 2.03, gain = 0.5) {
-  let a = 0.5, f = 1, s = 0, n = 0;
+  let a = 0.5,
+    f = 1,
+    s = 0,
+    n = 0;
   for (let o = 0; o < oct; o++) {
     s += a * value2(x * f, y * f);
     n += a;
@@ -77,14 +84,19 @@ const ridgeY = ridges.map((r) =>
     return (r.base - r.amp * fbm(u * r.freq + r.base * 10, r.base * 7, 6)) * H;
   }),
 );
-const fieldTop = Float32Array.from({ length: W }, (_, x) => (0.82 - 0.03 * fbm(x / W * 3 + 9, 2, 4)) * H);
+const fieldTop = Float32Array.from(
+  { length: W },
+  (_, x) => (0.82 - 0.03 * fbm((x / W) * 3 + 9, 2, 4)) * H,
+);
 
 for (let y = 0; y < H; y++) {
   for (let x = 0; x < W; x++) {
-    const u = x / W, v = y / H;
+    const u = x / W,
+      v = y / H;
     // sky with a low sun glow and soft clouds
     let c = mix(skyTop, skyLow, Math.pow(Math.min(1, v / 0.62), 1.4));
-    const dx = u - 0.68, dy = v - 0.42;
+    const dx = u - 0.68,
+      dy = v - 0.42;
     const glow = Math.exp(-(dx * dx * 6 + dy * dy * 22));
     c = mix(c, sun, glow * 0.65);
     const cloud = fbm(u * 3.2 + 1.7, v * 9.5, 6);
@@ -140,19 +152,27 @@ function chunk(type, data) {
 const stride = W * 3;
 const raw = Buffer.alloc((stride + 1) * H);
 const paeth = (a, b, c) => {
-  const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+  const p = a + b - c,
+    pa = Math.abs(p - a),
+    pb = Math.abs(p - b),
+    pc = Math.abs(p - c);
   return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
 };
 for (let y = 0; y < H; y++) {
   const row = rgb.subarray(y * stride, (y + 1) * stride);
   const prev = y ? rgb.subarray((y - 1) * stride, y * stride) : new Uint8Array(stride);
-  let best = null, bestScore = Infinity, bestType = 0;
+  let best = null,
+    bestScore = Infinity,
+    bestType = 0;
   for (let ft = 0; ft < 5; ft++) {
     const f = new Uint8Array(stride);
     let score = 0;
     for (let i = 0; i < stride; i++) {
-      const a = i >= 3 ? row[i - 3] : 0, b = prev[i], c = i >= 3 ? prev[i - 3] : 0;
-      const pred = ft === 0 ? 0 : ft === 1 ? a : ft === 2 ? b : ft === 3 ? (a + b) >> 1 : paeth(a, b, c);
+      const a = i >= 3 ? row[i - 3] : 0,
+        b = prev[i],
+        c = i >= 3 ? prev[i - 3] : 0;
+      const pred =
+        ft === 0 ? 0 : ft === 1 ? a : ft === 2 ? b : ft === 3 ? (a + b) >> 1 : paeth(a, b, c);
       f[i] = (row[i] - pred) & 255;
       score += f[i] < 128 ? f[i] : 256 - f[i];
     }
@@ -174,4 +194,4 @@ const png = Buffer.concat([
 ]);
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, png);
-console.log(`wrote ${out} (${W}×${H}, ${(png.length / 1024).toFixed(0)} KiB)`);
+console.warn(`wrote ${out} (${W}×${H}, ${(png.length / 1024).toFixed(0)} KiB)`);

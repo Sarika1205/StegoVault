@@ -8,7 +8,15 @@ import { ImageMeta, ImagePicker } from './picker';
 import { Readings } from './readings';
 import { Compare, Detectability } from './result';
 import { useImage } from './useImage';
-import { baseName, codeOf, type FilePayload, isAbort, readFile, useObjectUrl, useStrength } from './util';
+import {
+  baseName,
+  codeOf,
+  type FilePayload,
+  isAbort,
+  readFile,
+  useObjectUrl,
+  useStrength,
+} from './util';
 
 const MAX_PAYLOAD_FILE = 64 * 1024 * 1024;
 
@@ -16,7 +24,13 @@ type Phase =
   | { kind: 'idle' }
   | { kind: 'working'; stage: ProgressStage | null; fraction: number }
   | { kind: 'error'; message: string }
-  | { kind: 'done'; out: HideOutput; coverId: string; coverPreview: ImageBitmap | null; name: string };
+  | {
+      kind: 'done';
+      out: HideOutput;
+      coverId: string;
+      coverPreview: ImageBitmap | null;
+      name: string;
+    };
 
 export interface HideApi {
   load: (file: Blob, name: string) => void;
@@ -82,12 +96,26 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
   // ---- checklist ----
   const checks = [
     { key: 'check.cover' as const, ok: !!cover, target: 'hide-cover-choose' },
-    { key: 'check.message' as const, ok: !!payload, target: mode === 'text' ? 'hide-text' : 'hide-payload-file' },
+    {
+      key: 'check.message' as const,
+      ok: !!payload,
+      target: mode === 'text' ? 'hide-text' : 'hide-payload-file',
+    },
     { key: 'check.password' as const, ok: !!strength && !strength.blocked, target: 'hide-pw' },
     { key: 'check.match' as const, ok: pw.length > 0 && pw === pw2, target: 'hide-pw2' },
-    { key: 'check.fits' as const, ok: !!est && est.fits && !!payload, target: mode === 'text' ? 'hide-text' : 'hide-payload-file' },
+    {
+      key: 'check.fits' as const,
+      ok: !!est && est.fits && !!payload,
+      target: mode === 'text' ? 'hide-text' : 'hide-payload-file',
+    },
     ...(decoyOn
-      ? [{ key: 'check.decoy' as const, ok: !!dtext && !!dstrength && !dstrength.blocked && dpw !== pw, target: 'hide-dpw' }]
+      ? [
+          {
+            key: 'check.decoy' as const,
+            ok: !!dtext && !!dstrength && !dstrength.blocked && dpw !== pw,
+            target: 'hide-dpw',
+          },
+        ]
       : []),
   ];
   const ready = checks.every((c) => c.ok);
@@ -105,7 +133,12 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
     setFileProgress(0);
     try {
       const data = await readFile(f, setFileProgress);
-      setFile({ kind: 'file', name: f.name, mime: f.type || 'application/octet-stream', bytes: data });
+      setFile({
+        kind: 'file',
+        name: f.name,
+        mime: f.type || 'application/octet-stream',
+        bytes: data,
+      });
     } catch {
       setFileErr(t('drop.err.generic'));
     } finally {
@@ -132,16 +165,28 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
           payload,
           ...(decoyOn && decoyPayload ? { decoy: { password: dpw, payload: decoyPayload } } : {}),
         },
-        { signal: ctl.signal, onProgress: (fraction, stage) => setPhase({ kind: 'working', stage, fraction }) },
+        {
+          signal: ctl.signal,
+          onProgress: (fraction, stage) => setPhase({ kind: 'working', stage, fraction }),
+        },
       );
       // Secrets do not linger in the page once they have been used.
       setPw('');
       setPw2('');
       setDpw('');
-      setPhase({ kind: 'done', out, coverId: cover.info.id, coverPreview: cover.info.preview, name: cover.name });
+      setPhase({
+        kind: 'done',
+        out,
+        coverId: cover.info.id,
+        coverPreview: cover.info.preview,
+        name: cover.name,
+      });
       requestAnimationFrame(() => {
         resultHead.current?.focus();
-        resultHead.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+        resultHead.current?.scrollIntoView({
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+          block: 'start',
+        });
       });
     } catch (e) {
       if (isAbort(e)) {
@@ -150,7 +195,9 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
       }
       const code = codeOf(e);
       const key =
-        code === 'WEAK_PASSWORD' || code === 'SAME_PASSWORD' || code === 'TOO_LARGE' ? (`hide.err.${code}` as const) : 'hide.err.generic';
+        code === 'WEAK_PASSWORD' || code === 'SAME_PASSWORD' || code === 'TOO_LARGE'
+          ? (`hide.err.${code}` as const)
+          : 'hide.err.generic';
       setPhase({ kind: 'error', message: t(key) });
     } finally {
       abort.current = null;
@@ -158,7 +205,10 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
   };
 
   const startOver = () => {
-    if (phase.kind === 'done') void engine().release(phase.out.stegoId).catch(() => {});
+    if (phase.kind === 'done')
+      void engine()
+        .release(phase.out.stegoId)
+        .catch(() => {});
     setPhase({ kind: 'idle' });
     setText('');
     setFile(null);
@@ -190,13 +240,26 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
           state={cover ? 'done' : 'active'}
           meta={<ImageMeta state={img.state} />}
         >
-          <ImagePicker id="hide-cover" state={img.state} onFile={img.load} onSample={img.loadSample} disabled={working} />
+          <ImagePicker
+            id="hide-cover"
+            state={img.state}
+            onFile={img.load}
+            onSample={img.loadSample}
+            disabled={working}
+          />
           {cover?.info.lossy && (
-            <p class="small muted note-line">{t('drop.lossyNote', { format: cover.info.format.toUpperCase() })}</p>
+            <p class="small muted note-line">
+              {t('drop.lossyNote', { format: cover.info.format.toUpperCase() })}
+            </p>
           )}
         </Entry>
 
-        <Entry no={2} label={t('hide.entry.message')} id="hide-message" state={payload ? 'done' : 'idle'}>
+        <Entry
+          no={2}
+          label={t('hide.entry.message')}
+          id="hide-message"
+          state={payload ? 'done' : 'idle'}
+        >
           <div class="seg" role="radiogroup" aria-label={t('message.kind')}>
             {(['text', 'file'] as const).map((m) => (
               <button
@@ -212,7 +275,13 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
                     e.preventDefault();
                     const next = mode === 'text' ? 'file' : 'text';
                     setMode(next);
-                    requestAnimationFrame(() => (e.currentTarget.parentElement?.querySelector('[aria-checked="true"]') as HTMLElement | null)?.focus());
+                    requestAnimationFrame(() =>
+                      (
+                        e.currentTarget.parentElement?.querySelector(
+                          '[aria-checked="true"]',
+                        ) as HTMLElement | null
+                      )?.focus(),
+                    );
                   }
                 }}
               >
@@ -238,7 +307,10 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
                 aria-describedby="hide-text-count"
               />
               <p class="small mono muted" id="hide-text-count">
-                {t('message.count', { chars: num([...text].length), bytes: bytes(new TextEncoder().encode(text).length) })}
+                {t('message.count', {
+                  chars: num([...text].length),
+                  bytes: bytes(new TextEncoder().encode(text).length),
+                })}
               </p>
             </div>
           ) : (
@@ -265,18 +337,37 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
                       {bytes(file.bytes.length)} · {file.mime}
                     </span>
                   </div>
-                  <button type="button" class="icon-btn" aria-label={t('file.remove')} title={t('file.remove')} onClick={() => setFile(null)}>
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    aria-label={t('file.remove')}
+                    title={t('file.remove')}
+                    onClick={() => setFile(null)}
+                  >
                     <Icon name="close" />
                   </button>
                 </div>
               ) : (
-                <button type="button" id="hide-payload-file" class="btn" onClick={() => fileInput.current?.click()} disabled={fileProgress !== null}>
+                <button
+                  type="button"
+                  id="hide-payload-file"
+                  class="btn"
+                  onClick={() => fileInput.current?.click()}
+                  disabled={fileProgress !== null}
+                >
                   <Icon name="upload" />
                   {t('file.choose')}
                 </button>
               )}
               {fileProgress !== null && (
-                <div class="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fileProgress * 100)} aria-label={t('file.reading', { pct: pct(fileProgress, 0) })}>
+                <div
+                  class="bar"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(fileProgress * 100)}
+                  aria-label={t('file.reading', { pct: pct(fileProgress, 0) })}
+                >
                   <span class="bar-fill bar-fill--indeterminate" />
                 </div>
               )}
@@ -291,10 +382,33 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
           )}
         </Entry>
 
-        <Entry no={3} label={t('hide.entry.key')} id="hide-key" state={strength && !strength.blocked && pw === pw2 ? 'done' : 'idle'}>
+        <Entry
+          no={3}
+          label={t('hide.entry.key')}
+          id="hide-key"
+          state={strength && !strength.blocked && pw === pw2 ? 'done' : 'idle'}
+        >
           <div class="pw-grid">
-            <PasswordField id="hide-pw" label={t('pw.label')} value={pw} onInput={setPw} autoComplete="new-password" describedBy="hide-pw-strength" invalid={!!strength?.blocked} disabled={working} />
-            <PasswordField id="hide-pw2" label={t('pw.confirm')} value={pw2} onInput={setPw2} autoComplete="new-password" describedBy="hide-pw2-msg" invalid={mismatch} disabled={working} />
+            <PasswordField
+              id="hide-pw"
+              label={t('pw.label')}
+              value={pw}
+              onInput={setPw}
+              autoComplete="new-password"
+              describedBy="hide-pw-strength"
+              invalid={!!strength?.blocked}
+              disabled={working}
+            />
+            <PasswordField
+              id="hide-pw2"
+              label={t('pw.confirm')}
+              value={pw2}
+              onInput={setPw2}
+              autoComplete="new-password"
+              describedBy="hide-pw2-msg"
+              invalid={mismatch}
+              disabled={working}
+            />
           </div>
           <StrengthMeter strength={strength} id="hide-pw-strength" />
           <p class="small signal-text" id="hide-pw2-msg" aria-live="polite">
@@ -303,7 +417,13 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
 
           <div class="decoy">
             <label class="check-row">
-              <input type="checkbox" checked={decoyOn} onChange={(e) => setDecoyOn(e.currentTarget.checked)} disabled={working} aria-describedby="decoy-explain" />
+              <input
+                type="checkbox"
+                checked={decoyOn}
+                onChange={(e) => setDecoyOn(e.currentTarget.checked)}
+                disabled={working}
+                aria-describedby="decoy-explain"
+              />
               <Icon name="mask" size={20} />
               <span>{t('decoy.toggle')}</span>
             </label>
@@ -312,14 +432,31 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
             </p>
             {decoyOn && (
               <div class="decoy-fields">
-                <PasswordField id="hide-dpw" label={t('decoy.password')} value={dpw} onInput={setDpw} autoComplete="new-password" describedBy="hide-dpw-strength" invalid={decoySame || !!dstrength?.blocked} disabled={working} />
+                <PasswordField
+                  id="hide-dpw"
+                  label={t('decoy.password')}
+                  value={dpw}
+                  onInput={setDpw}
+                  autoComplete="new-password"
+                  describedBy="hide-dpw-strength"
+                  invalid={decoySame || !!dstrength?.blocked}
+                  disabled={working}
+                />
                 <StrengthMeter strength={dstrength} id="hide-dpw-strength" />
                 {decoySame && <p class="small signal-text">{t('decoy.same')}</p>}
                 <div class="field">
                   <label class="field-label" for="hide-dtext">
                     {t('decoy.message')}
                   </label>
-                  <textarea id="hide-dtext" class="input lined" rows={3} value={dtext} placeholder={t('decoy.placeholder')} onInput={(e) => setDtext(e.currentTarget.value)} disabled={working} />
+                  <textarea
+                    id="hide-dtext"
+                    class="input lined"
+                    rows={3}
+                    value={dtext}
+                    placeholder={t('decoy.placeholder')}
+                    onInput={(e) => setDtext(e.currentTarget.value)}
+                    disabled={working}
+                  />
                 </div>
               </div>
             )}
@@ -327,10 +464,21 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
         </Entry>
 
         <div class="readings-inline">
-          <Readings estimate={est} hasImage={!!cover} deniable={decoyOn} pending={estPending} idSuffix="m" />
+          <Readings
+            estimate={est}
+            hasImage={!!cover}
+            deniable={decoyOn}
+            pending={estPending}
+            idSuffix="m"
+          />
         </div>
 
-        <Entry no={4} label={t('hide.entry.seal')} id="hide-seal" state={phase.kind === 'done' ? 'done' : ready ? 'active' : 'idle'}>
+        <Entry
+          no={4}
+          label={t('hide.entry.seal')}
+          id="hide-seal"
+          state={phase.kind === 'done' ? 'done' : ready ? 'active' : 'idle'}
+        >
           <div class="seal">
             <ul class={`checklist${nudge ? ' is-nudged' : ''}`} aria-label={t('check.title')}>
               {checks.map((c) => (
@@ -343,7 +491,11 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
             </ul>
             {working ? (
               <div class="working" role="status" aria-live="polite">
-                <StageProgress stages={['kdf', 'encrypt', 'embed']} current={phase.stage} fraction={phase.fraction} />
+                <StageProgress
+                  stages={['kdf', 'encrypt', 'embed']}
+                  current={phase.stage}
+                  fraction={phase.fraction}
+                />
                 <button type="button" class="btn btn--quiet" onClick={() => abort.current?.abort()}>
                   <Icon name="close" />
                   {t('action.cancel')}
@@ -351,7 +503,14 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
               </div>
             ) : (
               <div class="seal-action">
-                <button type="button" class="btn btn--primary btn--big" aria-disabled={!ready} aria-describedby="hide-blocked" onClick={hide} data-testid="hide-btn">
+                <button
+                  type="button"
+                  class="btn btn--primary btn--big"
+                  aria-disabled={!ready}
+                  aria-describedby="hide-blocked"
+                  onClick={hide}
+                  data-testid="hide-btn"
+                >
                   <Icon name="lock" />
                   {t('action.hide')}
                 </button>
@@ -374,11 +533,21 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
             <h3 class="result-title" tabIndex={-1} ref={resultHead}>
               {t('result.title')}
             </h3>
-            <Compare before={phase.coverPreview} after={phase.out.preview} coverId={phase.coverId} stegoId={phase.out.stegoId} total={phase.out.width * phase.out.height} />
+            <Compare
+              before={phase.coverPreview}
+              after={phase.out.preview}
+              coverId={phase.coverId}
+              stegoId={phase.out.stegoId}
+              total={phase.out.width * phase.out.height}
+            />
             <dl class="meta meta--row">
               <div>
                 <dt>{t('result.psnr')}</dt>
-                <dd>{Number.isFinite(phase.out.psnr) ? t('unit.dB', { n: num(phase.out.psnr, 1) }) : t('unit.inf')}</dd>
+                <dd>
+                  {Number.isFinite(phase.out.psnr)
+                    ? t('unit.dB', { n: num(phase.out.psnr, 1) })
+                    : t('unit.inf')}
+                </dd>
               </div>
               <div>
                 <dt>{t('result.changed')}</dt>
@@ -391,7 +560,12 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
             </dl>
             <div class="row gap-s wrap">
               {pngUrl && (
-                <a class="btn btn--primary" href={pngUrl} download={`${baseName(phase.name)}.png`} data-testid="download">
+                <a
+                  class="btn btn--primary"
+                  href={pngUrl}
+                  download={`${baseName(phase.name)}.png`}
+                  data-testid="download"
+                >
                   <Icon name="download" />
                   {t('result.download')}
                 </a>
@@ -410,7 +584,13 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
       </div>
 
       <div class="col-side">
-        <Readings estimate={est} hasImage={!!cover} deniable={decoyOn} pending={estPending} idSuffix="d" />
+        <Readings
+          estimate={est}
+          hasImage={!!cover}
+          deniable={decoyOn}
+          pending={estPending}
+          idSuffix="d"
+        />
       </div>
     </div>
   );

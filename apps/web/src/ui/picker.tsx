@@ -44,7 +44,8 @@ export function ImagePicker(props: {
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
     },
     onDragLeave: (e: DragEvent) => {
-      if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) setOver(false);
+      if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null))
+        setOver(false);
     },
     onDrop,
   };
@@ -77,7 +78,13 @@ export function ImagePicker(props: {
           </figcaption>
         </figure>
         <div class="row gap-s">
-          <button type="button" class="btn btn--quiet" id={`${props.id}-choose`} onClick={choose} disabled={props.disabled}>
+          <button
+            type="button"
+            class="btn btn--quiet"
+            id={`${props.id}-choose`}
+            onClick={choose}
+            disabled={props.disabled}
+          >
             <Icon name="upload" />
             {t('drop.replace')}
           </button>
@@ -109,12 +116,23 @@ export function ImagePicker(props: {
           <p class="drop-title">{t('drop.title')}</p>
           <p class="small muted">{t('drop.hint', { shortcut: pasteShortcut() })}</p>
           <div class="row gap-s wrap center">
-            <button type="button" class="btn" id={`${props.id}-choose`} onClick={choose} disabled={props.disabled}>
+            <button
+              type="button"
+              class="btn"
+              id={`${props.id}-choose`}
+              onClick={choose}
+              disabled={props.disabled}
+            >
               <Icon name="upload" />
               {t('drop.choose')}
             </button>
             {props.onSample && (
-              <button type="button" class="btn btn--quiet" onClick={props.onSample} disabled={props.disabled}>
+              <button
+                type="button"
+                class="btn btn--quiet"
+                onClick={props.onSample}
+                disabled={props.disabled}
+              >
                 <Icon name="arrow" />
                 {t('drop.sample')}
               </button>

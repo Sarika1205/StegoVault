@@ -1,3 +1,4 @@
+/* global self, caches, fetch, URL, Response */
 /* StegoVault service worker — hand-written, no framework.
  *
  * - Precaches every built asset (list injected at build time by vite.config.ts)
@@ -26,7 +27,11 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k.startsWith('sv-assets-') && k !== CACHE).map((k) => caches.delete(k))),
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith('sv-assets-') && k !== CACHE)
+            .map((k) => caches.delete(k)),
+        ),
       )
       .then(() => self.clients.claim()),
   );
@@ -42,7 +47,10 @@ async function handleShare(request) {
       await cache.put(
         new URL(SHARE_KEY, scope).href,
         new Response(file, {
-          headers: { 'content-type': file.type, 'x-file-name': encodeURIComponent(file.name || 'shared-image') },
+          headers: {
+            'content-type': file.type,
+            'x-file-name': encodeURIComponent(file.name || 'shared-image'),
+          },
         }),
       );
       return Response.redirect(new URL('./?shared=1', scope).href, 303);

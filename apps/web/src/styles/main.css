@@ -21,8 +21,12 @@
   --print: #fbf8f1;
   --shadow: rgb(27 26 23 / 0.18);
 
-  --serif: 'Newsreader', 'Noto Serif Tamil', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
-  --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, 'Noto Serif Tamil', monospace;
+  --serif:
+    'Newsreader', 'Noto Serif Tamil', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia,
+    serif;
+  --mono:
+    'IBM Plex Mono', ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, 'Noto Serif Tamil',
+    monospace;
 
   --line: 1.75rem;
   --margin-w: 8.5rem;
@@ -625,7 +629,9 @@ main {
   cursor: pointer;
   border-radius: 0;
   box-shadow: 3px 3px 0 var(--ink);
-  transition: transform 80ms ease, box-shadow 80ms ease;
+  transition:
+    transform 80ms ease,
+    box-shadow 80ms ease;
 }
 .btn:hover {
   transform: translate(-1px, -1px);
@@ -878,9 +884,13 @@ textarea.lined {
   background:
     repeating-linear-gradient(-45deg, transparent 0 10px, var(--signal-soft) 10px 11px) border-box,
     var(--paper-deep);
-  background-size: 0 0, auto;
+  background-size:
+    0 0,
+    auto;
   text-align: center;
-  transition: background-size 0s, border-color 120ms;
+  transition:
+    background-size 0s,
+    border-color 120ms;
 }
 .drop.is-over {
   border-color: var(--signal);
@@ -1269,7 +1279,11 @@ textarea.lined {
   position: relative;
   height: 14px;
   border: 1.5px solid var(--ink);
-  background: repeating-linear-gradient(to right, transparent 0 calc(10% - 1px), var(--rule) calc(10% - 1px) 10%);
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(10% - 1px),
+    var(--rule) calc(10% - 1px) 10%
+  );
 }
 .gauge .bar-fill {
   background: repeating-linear-gradient(-45deg, var(--ink) 0 2px, transparent 2px 5px);
@@ -1757,7 +1771,11 @@ textarea.lined {
   place-items: center;
   height: 7.5rem;
   border: 1px dashed var(--rule-strong);
-  background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--line) - 1px), var(--rule) calc(var(--line) - 1px) var(--line));
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(var(--line) - 1px),
+    var(--rule) calc(var(--line) - 1px) var(--line)
+  );
   color: var(--ink);
 }
 .walk-title {

@@ -70,7 +70,9 @@ export function RevealPage(props: {
   const fileBlob = useMemo(
     () =>
       phase.kind === 'done' && phase.payload.kind === 'file'
-        ? new Blob([phase.payload.bytes as BlobPart], { type: phase.payload.mime || 'application/octet-stream' })
+        ? new Blob([phase.payload.bytes as BlobPart], {
+            type: phase.payload.mime || 'application/octet-stream',
+          })
         : null,
     [phase],
   );
@@ -93,12 +95,24 @@ export function RevealPage(props: {
         {props.shared && ready && (
           <Note icon="file">
             {t('shared.received')}{' '}
-            <button type="button" class="link-btn" onClick={() => props.onUseAsCover?.(props.shared!.file, props.shared!.name)}>
+            <button
+              type="button"
+              class="link-btn"
+              onClick={() =>
+                props.shared && props.onUseAsCover?.(props.shared.file, props.shared.name)
+              }
+            >
               {t('shared.useAsCover')}
             </button>
           </Note>
         )}
-        <Entry no={1} label={t('reveal.entry.image')} id="reveal-image" state={ready ? 'done' : 'active'} meta={<ImageMeta state={img.state} showRoom={false} />}>
+        <Entry
+          no={1}
+          label={t('reveal.entry.image')}
+          id="reveal-image"
+          state={ready ? 'done' : 'active'}
+          meta={<ImageMeta state={img.state} showRoom={false} />}
+        >
           <ImagePicker id="reveal-image" state={img.state} onFile={img.load} disabled={working} />
           {ready?.info.lossy && (
             <Note icon="alert" tone="signal">
@@ -115,10 +129,21 @@ export function RevealPage(props: {
               void reveal();
             }}
           >
-            <PasswordField id="reveal-pw" label={t('pw.label')} value={pw} onInput={setPw} autoComplete="current-password" disabled={working} />
+            <PasswordField
+              id="reveal-pw"
+              label={t('pw.label')}
+              value={pw}
+              onInput={setPw}
+              autoComplete="current-password"
+              disabled={working}
+            />
             {working ? (
               <div class="working" role="status">
-                <StageProgress stages={['kdf', 'extract']} current={phase.stage} fraction={phase.fraction} />
+                <StageProgress
+                  stages={['kdf', 'extract']}
+                  current={phase.stage}
+                  fraction={phase.fraction}
+                />
                 <button type="button" class="btn btn--quiet" onClick={() => abort.current?.abort()}>
                   <Icon name="close" />
                   {t('action.cancel')}
@@ -126,7 +151,12 @@ export function RevealPage(props: {
               </div>
             ) : (
               <div class="seal-action">
-                <button type="submit" class="btn btn--primary btn--big" aria-disabled={!ready || !pw} data-testid="reveal-btn">
+                <button
+                  type="submit"
+                  class="btn btn--primary btn--big"
+                  aria-disabled={!ready || !pw}
+                  data-testid="reveal-btn"
+                >
                   <Icon name="key" />
                   {t('reveal.action')}
                 </button>
@@ -138,8 +168,19 @@ export function RevealPage(props: {
           </form>
         </Entry>
 
-        <Entry no={3} label={t('reveal.entry.result')} id="reveal-result" state={phase.kind === 'done' ? 'done' : 'idle'}>
-          <div class="outcome" tabIndex={-1} ref={out} aria-live="polite" data-testid="reveal-outcome">
+        <Entry
+          no={3}
+          label={t('reveal.entry.result')}
+          id="reveal-result"
+          state={phase.kind === 'done' ? 'done' : 'idle'}
+        >
+          <div
+            class="outcome"
+            tabIndex={-1}
+            ref={out}
+            aria-live="polite"
+            data-testid="reveal-outcome"
+          >
             {phase.kind === 'idle' || phase.kind === 'working' ? (
               <p class="slip slip--empty muted">{t('reveal.empty')}</p>
             ) : phase.kind === 'fail' ? (
@@ -156,11 +197,17 @@ export function RevealPage(props: {
                   {phase.payload.text}
                 </pre>
                 <div class="row gap-s">
-                  <button type="button" class="btn btn--quiet" onClick={() => copy((phase.payload as { text: string }).text)}>
+                  <button
+                    type="button"
+                    class="btn btn--quiet"
+                    onClick={() => copy((phase.payload as { text: string }).text)}
+                  >
                     <Icon name={copied === 'yes' ? 'check' : 'copy'} />
                     {copied === 'yes' ? t('reveal.copied') : t('reveal.copy')}
                   </button>
-                  {copied === 'fail' && <span class="small signal-text">{t('reveal.copyFail')}</span>}
+                  {copied === 'fail' && (
+                    <span class="small signal-text">{t('reveal.copyFail')}</span>
+                  )}
                 </div>
               </div>
             ) : (
@@ -170,12 +217,17 @@ export function RevealPage(props: {
                   <span class="file-slip-text">
                     <span class="truncate">{phase.payload.name}</span>
                     <span class="small mono muted">
-                      {t('reveal.file')} · {bytes(phase.payload.bytes.length)} · {phase.payload.mime}
+                      {t('reveal.file')} · {bytes(phase.payload.bytes.length)} ·{' '}
+                      {phase.payload.mime}
                     </span>
                   </span>
                 </p>
                 {fileUrl && (
-                  <a class="btn btn--primary" href={fileUrl} download={phase.payload.name || 'hidden-file'}>
+                  <a
+                    class="btn btn--primary"
+                    href={fileUrl}
+                    download={phase.payload.name || 'hidden-file'}
+                  >
                     <Icon name="download" />
                     {t('reveal.download', { name: phase.payload.name })}
                   </a>

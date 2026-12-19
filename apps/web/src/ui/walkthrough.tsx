@@ -42,10 +42,17 @@ export function Walkthrough(props: { open: boolean; onClose: () => void }) {
     props.onClose();
   };
 
-  const step = STEPS[i]!;
+  const step = STEPS[i] ?? 1;
   const last = i === STEPS.length - 1;
   return (
-    <dialog ref={ref} class="walk" aria-labelledby="walk-title" aria-describedby="walk-body" onClose={close} onCancel={close}>
+    <dialog
+      ref={ref}
+      class="walk"
+      aria-labelledby="walk-title"
+      aria-describedby="walk-body"
+      onClose={close}
+      onCancel={close}
+    >
       <div class="walk-inner">
         <div class="walk-top">
           <span class="stamp">{t('walk.label')}</span>
@@ -75,7 +82,13 @@ export function Walkthrough(props: { open: boolean; onClose: () => void }) {
               {t('walk.back')}
             </button>
           )}
-          <button type="button" class="btn btn--primary" autoFocus onClick={() => (last ? close() : setI(i + 1))} data-testid="walk-next">
+          <button
+            type="button"
+            class="btn btn--primary"
+            autoFocus
+            onClick={() => (last ? close() : setI(i + 1))}
+            data-testid="walk-next"
+          >
             {last ? t('walk.done') : t('walk.next')}
             {!last && <Icon name="arrow" size={18} />}
           </button>

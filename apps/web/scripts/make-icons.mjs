@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global process, console */
 /**
  * Renders the PWA icons from the mark (the same geometry as public/logo.svg)
  * with headless Chromium, so the PNGs match the SVG exactly.
@@ -46,12 +47,16 @@ const jobs = [
   ['apple-touch-icon.png', 180, { box: 0.7, radius: 0 }],
 ];
 
-const browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
+const browser = await chromium.launch(
+  process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {},
+);
 const page = await browser.newPage({ deviceScaleFactor: 1 });
 for (const [name, size, opts] of jobs) {
   await page.setViewportSize({ width: size, height: size });
-  await page.setContent(`<html><body style="margin:0;background:transparent">${svg(size, opts)}</body></html>`);
+  await page.setContent(
+    `<html><body style="margin:0;background:transparent">${svg(size, opts)}</body></html>`,
+  );
   await page.locator('svg').screenshot({ path: resolve(outDir, name), omitBackground: true });
-  console.log('wrote', name);
+  console.warn('wrote', name);
 }
 await browser.close();

@@ -9,7 +9,13 @@ const LEVELS: RiskLevel[] = ['low', 'moderate', 'high'];
  * detection risk. Numbers update as you type; only changes in the verdict
  * (risk level, fits / doesn't fit) are announced to screen readers.
  */
-export function Readings(props: { estimate: Estimate | null; hasImage: boolean; deniable: boolean; pending: boolean; idSuffix: string }) {
+export function Readings(props: {
+  estimate: Estimate | null;
+  hasImage: boolean;
+  deniable: boolean;
+  pending: boolean;
+  idSuffix: string;
+}) {
   const { t, num, pct, bytes } = useI18n();
   const e = props.estimate;
 
@@ -35,7 +41,10 @@ export function Readings(props: { estimate: Estimate | null; hasImage: boolean; 
     : `${t('readings.risk')}: ${t(`risk.${e.risk}`)}. ${t(`risk.advice.${e.risk}`)}`;
 
   return (
-    <aside class={`readings${props.pending ? ' is-pending' : ''}`} aria-labelledby={`readings-h-${props.idSuffix}`}>
+    <aside
+      class={`readings${props.pending ? ' is-pending' : ''}`}
+      aria-labelledby={`readings-h-${props.idSuffix}`}
+    >
       <ReadingsHead id={`readings-h-${props.idSuffix}`} />
       <div class="reading">
         <div class="reading-head">
@@ -54,7 +63,11 @@ export function Readings(props: { estimate: Estimate | null; hasImage: boolean; 
           <span>100%</span>
         </div>
         <p class="small mono" data-testid="fill-value">
-          {e.fits ? t('readings.fill', { pct: pct(ratio) }) : <strong class="signal">{t('readings.over', { over: bytes(used - e.capacity) })}</strong>}
+          {e.fits ? (
+            t('readings.fill', { pct: pct(ratio) })
+          ) : (
+            <strong class="signal">{t('readings.over', { over: bytes(used - e.capacity) })}</strong>
+          )}
         </p>
         {props.deniable && <p class="small muted">{t('readings.perMessage')}</p>}
       </div>
@@ -72,13 +85,19 @@ export function Readings(props: { estimate: Estimate | null; hasImage: boolean; 
       <div class="reading">
         <div class="reading-head">
           <span class="reading-label">{t('readings.risk')}</span>
-          <span class={`reading-value mono risk-word risk-word--${e.risk}`} data-testid="risk-value">
+          <span
+            class={`reading-value mono risk-word risk-word--${e.risk}`}
+            data-testid="risk-value"
+          >
             {t(`risk.${e.risk}`)}
           </span>
         </div>
         <div class="risk" aria-hidden="true">
           {LEVELS.map((l) => (
-            <span key={l} class={`risk-seg risk-seg--${l}${l === e.risk ? ' on' : ''}${LEVELS.indexOf(l) < LEVELS.indexOf(e.risk) ? ' past' : ''}`}>
+            <span
+              key={l}
+              class={`risk-seg risk-seg--${l}${l === e.risk ? ' on' : ''}${LEVELS.indexOf(l) < LEVELS.indexOf(e.risk) ? ' past' : ''}`}
+            >
               {t(`risk.${l}`)}
             </span>
           ))}

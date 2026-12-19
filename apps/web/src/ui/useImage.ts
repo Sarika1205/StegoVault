@@ -26,7 +26,10 @@ export function useImage() {
       setState({ status: 'loading', name });
       try {
         const info = await engine().loadImage(file, { signal: c.signal });
-        if (current.current) void engine().release(current.current).catch(() => {});
+        if (current.current)
+          void engine()
+            .release(current.current)
+            .catch(() => {});
         current.current = info.id;
         setState({ status: 'ready', info, name });
       } catch (e) {

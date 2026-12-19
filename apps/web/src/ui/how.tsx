@@ -61,7 +61,15 @@ export function HowPage() {
 function FlowFigure() {
   return (
     <figure class="flow" aria-hidden="true">
-      <svg viewBox="0 0 640 120" class="flow-svg" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <svg
+        viewBox="0 0 640 120"
+        class="flow-svg"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
         <g class="flow-box">
           <rect x="8" y="34" width="112" height="52" rx="2" />
           <rect x="176" y="34" width="112" height="52" rx="2" />
@@ -70,18 +78,40 @@ function FlowFigure() {
         </g>
         <path d="M120 60h52m-8-6 8 6-8 6M288 60h52m-8-6 8 6-8 6M456 60h52m-8-6 8 6-8 6" />
         <g class="flow-txt" stroke="none" fill="currentColor">
-          <text x="64" y="65" text-anchor="middle">password</text>
-          <text x="232" y="65" text-anchor="middle">scrypt → key</text>
-          <text x="400" y="65" text-anchor="middle">AES-256-GCM</text>
-          <text x="572" y="65" text-anchor="middle">±1 in LSBs</text>
-          <text x="64" y="24" text-anchor="middle" class="flow-n">01</text>
-          <text x="232" y="24" text-anchor="middle" class="flow-n">02</text>
-          <text x="400" y="24" text-anchor="middle" class="flow-n">03</text>
-          <text x="572" y="24" text-anchor="middle" class="flow-n">04</text>
+          <text x="64" y="65" text-anchor="middle">
+            password
+          </text>
+          <text x="232" y="65" text-anchor="middle">
+            scrypt → key
+          </text>
+          <text x="400" y="65" text-anchor="middle">
+            AES-256-GCM
+          </text>
+          <text x="572" y="65" text-anchor="middle">
+            ±1 in LSBs
+          </text>
+          <text x="64" y="24" text-anchor="middle" class="flow-n">
+            01
+          </text>
+          <text x="232" y="24" text-anchor="middle" class="flow-n">
+            02
+          </text>
+          <text x="400" y="24" text-anchor="middle" class="flow-n">
+            03
+          </text>
+          <text x="572" y="24" text-anchor="middle" class="flow-n">
+            04
+          </text>
         </g>
         <g class="flow-dots" stroke="none">
           {Array.from({ length: 18 }, (_, i) => (
-            <rect key={i} x={522 + ((i * 37) % 100)} y={96 + ((i * 11) % 16)} width="3" height="3" />
+            <rect
+              key={i}
+              x={522 + ((i * 37) % 100)}
+              y={96 + ((i * 11) % 16)}
+              width="3"
+              height="3"
+            />
           ))}
         </g>
       </svg>

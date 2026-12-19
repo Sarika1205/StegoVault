@@ -6,8 +6,25 @@
 import type { JSX } from 'preact';
 
 type IconName =
-  | 'upload' | 'paste' | 'eye' | 'eyeOff' | 'lock' | 'key' | 'download' | 'copy' | 'alert'
-  | 'check' | 'empty' | 'file' | 'mask' | 'sun' | 'moon' | 'image' | 'close' | 'arrow' | 'cross';
+  | 'upload'
+  | 'paste'
+  | 'eye'
+  | 'eyeOff'
+  | 'lock'
+  | 'key'
+  | 'download'
+  | 'copy'
+  | 'alert'
+  | 'check'
+  | 'empty'
+  | 'file'
+  | 'mask'
+  | 'sun'
+  | 'moon'
+  | 'image'
+  | 'close'
+  | 'arrow'
+  | 'cross';
 
 const PATHS: Record<IconName, JSX.Element> = {
   upload: (
@@ -102,7 +119,17 @@ const PATHS: Record<IconName, JSX.Element> = {
   arrow: <path d="M4.5 12h15M14 6.5l5.5 5.5-5.5 5.5" />,
 };
 
-export function Icon({ name, label, size = 20, class: cls }: { name: IconName; label?: string; size?: number; class?: string }) {
+export function Icon({
+  name,
+  label,
+  size = 20,
+  class: cls,
+}: {
+  name: IconName;
+  label?: string;
+  size?: number;
+  class?: string;
+}) {
   return (
     <svg
       class={`icon${cls ? ` ${cls}` : ''}`}
@@ -152,7 +179,12 @@ export function Logo({ size = 40, title }: { size?: number; title?: string }) {
         stroke-linejoin="round"
       />
       <circle cx="24" cy="24" r="10.2" fill="currentColor" mask="url(#sv-keyhole)" />
-      <path d="M8.6 17.2 5.9 14.4M39.4 17.2l2.7-2.8M24 10.4V6.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+      <path
+        d="M8.6 17.2 5.9 14.4M39.4 17.2l2.7-2.8M24 10.4V6.6"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"
+      />
     </svg>
   );
 }

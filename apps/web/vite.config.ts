@@ -53,9 +53,7 @@ function serviceWorker(): Plugin {
       const version = hash.digest('hex').slice(0, 12);
       const template = readFileSync(fileURLToPath(new URL('./sw/sw.js', import.meta.url)), 'utf8');
       const list = JSON.stringify(['./', ...precache.map((f) => `./${f}`)], null, 2);
-      const out = template
-        .replace('self.__PRECACHE__', list)
-        .replace('__VERSION__', version);
+      const out = template.replace('self.__PRECACHE__', list).replace('__VERSION__', version);
       writeFileSync(join(outDir, 'sw.js'), out);
     },
   };

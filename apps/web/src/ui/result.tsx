@@ -6,7 +6,13 @@ import { Icon } from './icons';
 import { BitmapCanvas } from './parts';
 
 /** Before/after comparison with a draggable, keyboard-operable divider, and a changed-pixel map. */
-export function Compare(props: { before: ImageBitmap | null; after: ImageBitmap | null; coverId: string; stegoId: string; total: number }) {
+export function Compare(props: {
+  before: ImageBitmap | null;
+  after: ImageBitmap | null;
+  coverId: string;
+  stegoId: string;
+  total: number;
+}) {
   const { t, num } = useI18n();
   const [view, setView] = useState<'compare' | 'heatmap'>('compare');
   const [pos, setPos] = useState(50);
@@ -32,7 +38,12 @@ export function Compare(props: { before: ImageBitmap | null; after: ImageBitmap 
   return (
     <div class="compare-block">
       <div class="seg" role="group" aria-label={t('result.view')}>
-        <button type="button" class="seg-btn" aria-pressed={view === 'compare'} onClick={() => setView('compare')}>
+        <button
+          type="button"
+          class="seg-btn"
+          aria-pressed={view === 'compare'}
+          onClick={() => setView('compare')}
+        >
           <Icon name="eye" size={18} />
           {t('result.compare')}
         </button>
@@ -80,7 +91,13 @@ export function Compare(props: { before: ImageBitmap | null; after: ImageBitmap 
       ) : (
         <figure class="heat print" data-testid="heatmap">
           {heat ? (
-            <BitmapCanvas bitmap={heat.preview} max={2400} class="compare-img" label={t('result.heatmap')} pixelated />
+            <BitmapCanvas
+              bitmap={heat.preview}
+              max={2400}
+              class="compare-img"
+              label={t('result.heatmap')}
+              pixelated
+            />
           ) : heatErr ? (
             <p class="error-line" role="alert">
               <Icon name="alert" size={18} />
@@ -190,7 +207,9 @@ export function Detectability(props: { coverId: string; stegoId: string }) {
             </tbody>
           </table>
           <p class="verdict" role="status">
-            {data.stego.chiSquare.suspicious || data.stego.rs.suspicious ? t('detect.verdict.flagged') : t('detect.verdict.clean')}
+            {data.stego.chiSquare.suspicious || data.stego.rs.suspicious
+              ? t('detect.verdict.flagged')
+              : t('detect.verdict.clean')}
           </p>
         </>
       )}

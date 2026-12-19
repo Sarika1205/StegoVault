@@ -57,10 +57,13 @@ async function browserDecode(bytes: Uint8Array, mime: string): Promise<RgbaImage
   }
   let bmp: ImageBitmap;
   try {
-    bmp = await createImageBitmap(new Blob([bytes as BlobPart], { type: mime || 'application/octet-stream' }), {
-      colorSpaceConversion: 'none',
-      premultiplyAlpha: 'none',
-    });
+    bmp = await createImageBitmap(
+      new Blob([bytes as BlobPart], { type: mime || 'application/octet-stream' }),
+      {
+        colorSpaceConversion: 'none',
+        premultiplyAlpha: 'none',
+      },
+    );
   } catch {
     throw new EngineError('DECODE_FAILED');
   }
@@ -88,13 +91,26 @@ function codeOf(err: unknown): EngineErrorCode {
   if (err instanceof EngineError) return err.code;
   const c = (err as { code?: unknown } | null)?.code;
   const known: EngineErrorCode[] = [
-    'NO_MESSAGE', 'TOO_LARGE', 'IMAGE_TOO_LARGE', 'IMAGE_TOO_SMALL', 'BAD_INPUT',
-    'WEAK_PASSWORD', 'SAME_PASSWORD', 'UNSUPPORTED_FORMAT', 'ABORTED', 'DECODE_FAILED',
+    'NO_MESSAGE',
+    'TOO_LARGE',
+    'IMAGE_TOO_LARGE',
+    'IMAGE_TOO_SMALL',
+    'BAD_INPUT',
+    'WEAK_PASSWORD',
+    'SAME_PASSWORD',
+    'UNSUPPORTED_FORMAT',
+    'ABORTED',
+    'DECODE_FAILED',
   ];
-  return typeof c === 'string' && (known as string[]).includes(c) ? (c as EngineErrorCode) : 'INTERNAL';
+  return typeof c === 'string' && (known as string[]).includes(c)
+    ? (c as EngineErrorCode)
+    : 'INTERNAL';
 }
 
-export function createHandler(core: CoreApi, post: (msg: FromWorker, transfer?: Transferable[]) => void) {
+export function createHandler(
+  core: CoreApi,
+  post: (msg: FromWorker, transfer?: Transferable[]) => void,
+) {
   const images = new Map<string, RgbaImage>();
   const cancelled = new Set<number>();
   let seq = 0;
@@ -120,7 +136,10 @@ export function createHandler(core: CoreApi, post: (msg: FromWorker, transfer?: 
   };
 
   const ops: {
-    [O in Request['op']]: (req: Extract<Request, { op: O }>, id: number) => Promise<[ResponseMap[O], Transferable[]]>;
+    [O in Request['op']]: (
+      req: Extract<Request, { op: O }>,
+      id: number,
+    ) => Promise<[ResponseMap[O], Transferable[]]>;
   } = {
     async load(req) {
       if (req.bytes.byteLength > MAX_FILE_BYTES) throw new EngineError('IMAGE_TOO_LARGE');
@@ -161,7 +180,9 @@ export function createHandler(core: CoreApi, post: (msg: FromWorker, transfer?: 
       const cap = core.capacity(img.width, img.height, deniable);
       const payloadBytes = input.payload ? await core.payloadSize(input.payload) : 0;
       const decoyBytes = input.decoy ? await core.payloadSize(input.decoy) : 0;
-      const laneSlots = deniable ? 3 * Math.floor((img.width * img.height) / 2) : 3 * img.width * img.height;
+      const laneSlots = deniable
+        ? 3 * Math.floor((img.width * img.height) / 2)
+        : 3 * img.width * img.height;
       const biggest = Math.max(payloadBytes, decoyBytes);
       const fill = ((biggest + 48) * 8) / laneSlots;
       const totalBytes = payloadBytes + (deniable ? decoyBytes + 48 : 0);
@@ -232,7 +253,12 @@ export function createHandler(core: CoreApi, post: (msg: FromWorker, transfer?: 
       const b = getImage(bId);
       let changed = 0;
       for (let i = 0; i < a.data.length; i += 4) {
-        if (a.data[i] !== b.data[i] || a.data[i + 1] !== b.data[i + 1] || a.data[i + 2] !== b.data[i + 2]) changed++;
+        if (
+          a.data[i] !== b.data[i] ||
+          a.data[i + 1] !== b.data[i + 1] ||
+          a.data[i + 2] !== b.data[i + 2]
+        )
+          changed++;
       }
       const map = core.diffHeatmap(a, b, amplify);
       const preview = await toBitmap(map);

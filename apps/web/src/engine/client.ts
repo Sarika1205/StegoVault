@@ -69,7 +69,9 @@ export class EngineClient {
   constructor(factory: () => WorkerLike) {
     this.ready = new Promise((r) => (this.markReady = r));
     this.worker = factory();
-    this.worker.addEventListener('message', (ev: MessageEvent<FromWorker>) => this.onMessage(ev.data));
+    this.worker.addEventListener('message', (ev: MessageEvent<FromWorker>) =>
+      this.onMessage(ev.data),
+    );
     this.worker.addEventListener('error', () => this.failAll(new EngineError('INTERNAL')));
   }
 
@@ -99,7 +101,10 @@ export class EngineClient {
     this.pending.clear();
   }
 
-  call<O extends Request['op']>(req: Extract<Request, { op: O }>, opts: CallOptions = {}): Promise<ResponseMap[O]> {
+  call<O extends Request['op']>(
+    req: Extract<Request, { op: O }>,
+    opts: CallOptions = {},
+  ): Promise<ResponseMap[O]> {
     const id = this.nextId++;
     const { signal, onProgress, transfer = [] } = opts;
     return new Promise<ResponseMap[O]>((resolve, reject) => {
@@ -152,7 +157,12 @@ export class EngineClient {
     return this.call({ op: 'analyze', imageId }, opts);
   }
 
-  heatmap(aId: string, bId: string, amplify = 255, opts?: CallOptions): Promise<ResponseMap['heatmap']> {
+  heatmap(
+    aId: string,
+    bId: string,
+    amplify = 255,
+    opts?: CallOptions,
+  ): Promise<ResponseMap['heatmap']> {
     return this.call({ op: 'heatmap', aId, bId, amplify }, opts);
   }
 
@@ -171,7 +181,11 @@ let shared: EngineClient | null = null;
 /** The app-wide engine (one worker). */
 export function engine(): EngineClient {
   shared ??= new EngineClient(
-    () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: 'stegovault-engine' }),
+    () =>
+      new Worker(new URL('./worker.ts', import.meta.url), {
+        type: 'module',
+        name: 'stegovault-engine',
+      }),
   );
   return shared;
 }

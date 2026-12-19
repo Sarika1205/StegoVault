@@ -89,11 +89,22 @@ export function App() {
     applyTheme(next);
   };
 
-  const titles: Record<Tab, string> = { hide: t('hide.title'), reveal: t('reveal.title'), how: t('how.title') };
+  const titles: Record<Tab, string> = {
+    hide: t('hide.title'),
+    reveal: t('reveal.title'),
+    how: t('how.title'),
+  };
 
   return (
     <I18nContext.Provider value={i18n}>
-      <a class="skip" href="#main" onClick={(e) => { e.preventDefault(); mainRef.current?.focus(); }}>
+      <a
+        class="skip"
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          mainRef.current?.focus();
+        }}
+      >
         {t('nav.skip')}
       </a>
       {stub && (
@@ -104,7 +115,15 @@ export function App() {
       )}
       <div class="sheet">
         <header class="masthead">
-          <a class="brand" href="#/hide" onClick={(e) => { e.preventDefault(); go('hide'); }} aria-label={`${t('app.name')} — ${t('nav.hide')}`}>
+          <a
+            class="brand"
+            href="#/hide"
+            onClick={(e) => {
+              e.preventDefault();
+              go('hide');
+            }}
+            aria-label={`${t('app.name')} — ${t('nav.hide')}`}
+          >
             <Logo size={44} />
             <span class="brand-text">
               <span class="brand-name">{t('app.name')}</span>
@@ -192,7 +211,8 @@ export function App() {
             {t('app.privacy')}
           </p>
           <p class="mono small muted">
-            {t('footer.version', { version: VERSION })} · {t('footer.license')} · {t('footer.fonts')} ·{' '}
+            {t('footer.version', { version: VERSION })} · {t('footer.license')} ·{' '}
+            {t('footer.fonts')} ·{' '}
             <button type="button" class="link-btn" onClick={() => setIntro(true)}>
               {t('walk.replay')}
             </button>

@@ -19,6 +19,7 @@
  * Swap: in ./worker.ts, replace the `import * as core from './stub-core'` line
  * with `import * as core from '@stegovault/core'`.
  */
+/* eslint-disable @typescript-eslint/no-non-null-assertion -- typed-array indexing under noUncheckedIndexedAccess; temporary stub */
 import type {
   AnalysisReport,
   EmbedOptions,
@@ -73,12 +74,17 @@ const dec = new TextDecoder('utf-8', { fatal: true });
 
 async function deflateRawSize(bytes: Uint8Array): Promise<number> {
   if (typeof CompressionStream === 'undefined' || bytes.length < 32) return Infinity;
-  const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  const stream = new Blob([bytes as BlobPart])
+    .stream()
+    .pipeThrough(new CompressionStream('deflate-raw'));
   const out = await new Response(stream).arrayBuffer();
   return out.byteLength;
 }
 
-export async function payloadSize(payload: Payload, compress: 'auto' | 'never' = 'auto'): Promise<number> {
+export async function payloadSize(
+  payload: Payload,
+  compress: 'auto' | 'never' = 'auto',
+): Promise<number> {
   let head = 6;
   let data: Uint8Array;
   if (payload.kind === 'text') {
@@ -101,27 +107,63 @@ export function estimatePsnr(width: number, height: number, payloadBytes: number
 }
 
 export function riskLevel(fill: number): { level: RiskLevel; advice: string } {
-  if (fill < 0.1) return { level: 'low', advice: 'Low fill. Changes are sparse and hard to spot statistically.' };
+  if (fill < 0.1)
+    return { level: 'low', advice: 'Low fill. Changes are sparse and hard to spot statistically.' };
   if (fill < 0.35)
-    return { level: 'moderate', advice: 'Keep fill under 10% for better stealth: use a larger image or a shorter message.' };
-  return { level: 'high', advice: 'High fill. Statistical tests may flag this image. Use a much larger cover.' };
+    return {
+      level: 'moderate',
+      advice: 'Keep fill under 10% for better stealth: use a larger image or a shorter message.',
+    };
+  return {
+    level: 'high',
+    advice: 'High fill. Statistical tests may flag this image. Use a much larger cover.',
+  };
 }
 
 // ---- password strength (heuristic, zxcvbn-ish) ------------------------------
 
 const COMMON = new Set([
-  'password', 'passw0rd', '123456', '12345678', '123456789', 'qwerty', 'letmein', 'iloveyou',
-  'admin', 'welcome', 'monkey', 'dragon', 'football', 'abc123', 'secret', 'stegovault',
-  'sunshine', 'princess', 'trustno1', '111111', '000000', 'password1', 'qwertyuiop',
+  'password',
+  'passw0rd',
+  '123456',
+  '12345678',
+  '123456789',
+  'qwerty',
+  'letmein',
+  'iloveyou',
+  'admin',
+  'welcome',
+  'monkey',
+  'dragon',
+  'football',
+  'abc123',
+  'secret',
+  'stegovault',
+  'sunshine',
+  'princess',
+  'trustno1',
+  '111111',
+  '000000',
+  'password1',
+  'qwertyuiop',
 ]);
 
 export function passwordStrength(pw: string): PasswordStrength {
   if (pw.length === 0) return { score: 0, blocked: true, feedback: 'Enter a password.' };
   const lower = pw.toLowerCase();
-  if (COMMON.has(lower)) return { score: 0, blocked: true, feedback: 'This is one of the most common passwords.' };
-  if (/^(.)\1+$/.test(pw)) return { score: 0, blocked: true, feedback: 'Repeated characters are guessed instantly.' };
-  if (/^(?:0123456789|abcdefghijklmnopqrstuvwxyz|qwertyuiop)/i.test(pw) || /^\d+$/.test(pw) && pw.length < 10) {
-    return { score: 0, blocked: true, feedback: 'Sequences and short numbers are guessed instantly.' };
+  if (COMMON.has(lower))
+    return { score: 0, blocked: true, feedback: 'This is one of the most common passwords.' };
+  if (/^(.)\1+$/.test(pw))
+    return { score: 0, blocked: true, feedback: 'Repeated characters are guessed instantly.' };
+  if (
+    /^(?:0123456789|abcdefghijklmnopqrstuvwxyz|qwertyuiop)/i.test(pw) ||
+    (/^\d+$/.test(pw) && pw.length < 10)
+  ) {
+    return {
+      score: 0,
+      blocked: true,
+      feedback: 'Sequences and short numbers are guessed instantly.',
+    };
   }
   let pool = 0;
   if (/[a-z]/.test(pw)) pool += 26;
@@ -130,7 +172,9 @@ export function passwordStrength(pw: string): PasswordStrength {
   if (/[^A-Za-z0-9]/.test(pw)) pool += 33;
   const unique = new Set(pw).size;
   const bits = Math.log2(Math.max(pool, 2)) * Math.min(pw.length, unique * 2);
-  const score = (bits < 28 ? 0 : bits < 40 ? 1 : bits < 60 ? 2 : bits < 80 ? 3 : 4) as PasswordStrength['score'];
+  const score = (
+    bits < 28 ? 0 : bits < 40 ? 1 : bits < 60 ? 2 : bits < 80 ? 3 : 4
+  ) as PasswordStrength['score'];
   const feedback =
     score <= 1
       ? 'Too easy to guess. Use four or more unrelated words.'
@@ -150,7 +194,12 @@ class Xoshiro {
   private s: Uint32Array;
   constructor(seed: Uint8Array) {
     const v = new DataView(seed.buffer, seed.byteOffset, 16);
-    this.s = new Uint32Array([v.getUint32(0), v.getUint32(4), v.getUint32(8), v.getUint32(12) || 1]);
+    this.s = new Uint32Array([
+      v.getUint32(0),
+      v.getUint32(4),
+      v.getUint32(8),
+      v.getUint32(12) || 1,
+    ]);
   }
   next(): number {
     const s = this.s;
@@ -240,7 +289,10 @@ function deserialize(b: Uint8Array): Payload {
 
 const MAGIC = [0x53, 0x54, 0x55, 0x42]; // "STUB"
 
-async function laneKeys(password: string, lane: number): Promise<{ order: Xoshiro; xor: Xoshiro; pm: Xoshiro }> {
+async function laneKeys(
+  password: string,
+  lane: number,
+): Promise<{ order: Xoshiro; xor: Xoshiro; pm: Xoshiro }> {
   const base = await sha256(enc.encode(`stub/${lane}/${password.normalize('NFC')}`));
   const k2 = await sha256(base);
   return { order: new Xoshiro(base), xor: new Xoshiro(k2), pm: new Xoshiro(k2.subarray(16)) };
@@ -295,7 +347,12 @@ async function writeLane(
   return { bits: total, changed };
 }
 
-async function readLane(data: Uint8ClampedArray, lane: 0 | 1 | 2, nSlots: number, password: string): Promise<Payload | null> {
+async function readLane(
+  data: Uint8ClampedArray,
+  lane: 0 | 1 | 2,
+  nSlots: number,
+  password: string,
+): Promise<Payload | null> {
   const { order, xor } = await laneKeys(password, lane);
   const slots = shuffled(order, nSlots);
   const readBytes = (count: number): Uint8Array => {
@@ -333,13 +390,15 @@ export async function embed(cover: RgbaImage, opts: EmbedOptions): Promise<Embed
   if (passwordStrength(opts.password).blocked) throw new StegoError('WEAK_PASSWORD');
   if (opts.decoy) {
     if (passwordStrength(opts.decoy.password).blocked) throw new StegoError('WEAK_PASSWORD');
-    if (opts.decoy.password.normalize('NFC') === opts.password.normalize('NFC')) throw new StegoError('SAME_PASSWORD');
+    if (opts.decoy.password.normalize('NFC') === opts.password.normalize('NFC'))
+      throw new StegoError('SAME_PASSWORD');
   }
   const deniable = !!opts.decoy;
   const cap = capacity(cover.width, cover.height, deniable);
   const size = await payloadSize(opts.payload, opts.compress);
   if (size > cap) throw new StegoError('TOO_LARGE');
-  if (opts.decoy && (await payloadSize(opts.decoy.payload, opts.compress)) > cap) throw new StegoError('TOO_LARGE');
+  if (opts.decoy && (await payloadSize(opts.decoy.payload, opts.compress)) > cap)
+    throw new StegoError('TOO_LARGE');
 
   await fakeKdf((f) => opts.onProgress?.(f, 'kdf'));
   if (opts.decoy) await fakeKdf((f) => opts.onProgress?.(f, 'kdf'));
@@ -347,30 +406,49 @@ export async function embed(cover: RgbaImage, opts: EmbedOptions): Promise<Embed
 
   const data = new Uint8ClampedArray(cover.data);
   const { width: w, height: h } = cover;
-  let bits = 0;
-  let changed = 0;
+  let bits: number;
+  let changed: number;
   let laneN: number;
   if (!opts.decoy) {
     laneN = laneSlots(w, h, 0);
-    const r = await writeLane(data, 0, laneN, opts.password, opts.payload, (f) => opts.onProgress?.(f, 'embed'));
+    const r = await writeLane(data, 0, laneN, opts.password, opts.payload, (f) =>
+      opts.onProgress?.(f, 'embed'),
+    );
     bits = r.bits;
     changed = r.changed;
   } else {
-    const realLane = opts.laneForReal ?? (crypto.getRandomValues(new Uint8Array(1))[0]! & 1 ? 1 : 2);
+    const realLane =
+      opts.laneForReal ?? (crypto.getRandomValues(new Uint8Array(1))[0]! & 1 ? 1 : 2);
     const decoyLane = realLane === 1 ? 2 : 1;
     laneN = Math.min(laneSlots(w, h, 1), laneSlots(w, h, 2));
-    const a = await writeLane(data, realLane, laneSlots(w, h, realLane), opts.password, opts.payload, (f) =>
-      opts.onProgress?.(f / 2, 'embed'),
+    const a = await writeLane(
+      data,
+      realLane,
+      laneSlots(w, h, realLane),
+      opts.password,
+      opts.payload,
+      (f) => opts.onProgress?.(f / 2, 'embed'),
     );
-    const b = await writeLane(data, decoyLane, laneSlots(w, h, decoyLane), opts.decoy.password, opts.decoy.payload, (f) =>
-      opts.onProgress?.(0.5 + f / 2, 'embed'),
+    const b = await writeLane(
+      data,
+      decoyLane,
+      laneSlots(w, h, decoyLane),
+      opts.decoy.password,
+      opts.decoy.payload,
+      (f) => opts.onProgress?.(0.5 + f / 2, 'embed'),
     );
     bits = Math.max(a.bits, b.bits);
     changed = a.changed + b.changed;
   }
   opts.onProgress?.(1, 'embed');
   const image = { width: w, height: h, data };
-  return { image, changedSlots: changed, bitsWritten: bits, psnr: psnr(cover, image), fill: bits / laneN };
+  return {
+    image,
+    changedSlots: changed,
+    bitsWritten: bits,
+    psnr: psnr(cover, image),
+    fill: bits / laneN,
+  };
 }
 
 export async function extract(
@@ -437,14 +515,17 @@ function lowerGammaRegularized(s: number, x: number): number {
 }
 
 function logGamma(z: number): number {
-  const g = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
-  let x = z;
+  const g = [
+    76.180091729471, -86.505320329417, 24.014098240831, -1.2317395724502, 0.0012086509738662,
+    -0.000005395239384953,
+  ];
+  const x = z;
   let y = z;
   let tmp = x + 5.5;
   tmp -= (x + 0.5) * Math.log(tmp);
-  let ser = 1.000000000190015;
+  let ser = 1.00000000019;
   for (const gj of g) ser += gj / ++y;
-  return -tmp + Math.log((2.5066282746310005 * ser) / x);
+  return -tmp + Math.log((2.506628274631 * ser) / x);
 }
 
 function rsRate(img: RgbaImage): number {
@@ -452,9 +533,14 @@ function rsRate(img: RgbaImage): number {
   const { width: w, height: h, data } = img;
   const f1 = (v: number) => v ^ 1;
   const fm1 = (v: number) => ((v & 1) === 0 ? v - 1 : v + 1);
-  const disc = (g: number[]) => Math.abs(g[1]! - g[0]!) + Math.abs(g[2]! - g[1]!) + Math.abs(g[3]! - g[2]!);
+  const disc = (g: number[]) =>
+    Math.abs(g[1]! - g[0]!) + Math.abs(g[2]! - g[1]!) + Math.abs(g[3]! - g[2]!);
   const stats = (flipAll: boolean) => {
-    let rm = 0, sm = 0, rn = 0, sn = 0, n = 0;
+    let rm = 0,
+      sm = 0,
+      rn = 0,
+      sn = 0,
+      n = 0;
     const step = Math.max(1, Math.floor((w * h) / 400_000));
     for (let c = 0; c < 3; c++) {
       for (let y = 0; y < h; y += step) {
@@ -469,8 +555,10 @@ function rsRate(img: RgbaImage): number {
           const gm = [g[0]!, fm1(g[1]!), fm1(g[2]!), g[3]!];
           const dp = disc(gp) - f0;
           const dm = disc(gm) - f0;
-          if (dp > 0) rm++; else if (dp < 0) sm++;
-          if (dm > 0) rn++; else if (dm < 0) sn++;
+          if (dp > 0) rm++;
+          else if (dp < 0) sm++;
+          if (dm > 0) rn++;
+          else if (dm < 0) sn++;
           n++;
         }
       }
@@ -558,7 +646,8 @@ export function diffHeatmap(a: RgbaImage, b: RgbaImage, amplify = 255): RgbaImag
 // ---- PNG ------------------------------------------------------------------------
 
 /** The stub cannot decode PNG; the worker falls back to the browser decoder. */
-export function decodePng(_bytes: Uint8Array): RgbaImage {
+export function decodePng(bytes: Uint8Array): RgbaImage {
+  void bytes;
   throw new StegoError('UNSUPPORTED_FORMAT', 'stub: decodePng not implemented');
 }
 
@@ -582,7 +671,11 @@ function crc32(bytes: Uint8Array, start: number, end: number): number {
 export function encodePng(img: RgbaImage): Uint8Array {
   const { width: w, height: h, data } = img;
   let opaque = true;
-  for (let i = 3; i < data.length; i += 4) if (data[i] !== 255) { opaque = false; break; }
+  for (let i = 3; i < data.length; i += 4)
+    if (data[i] !== 255) {
+      opaque = false;
+      break;
+    }
   const ch = opaque ? 3 : 4;
   const rowLen = 1 + w * ch;
   const raw = new Uint8Array(rowLen * h);
@@ -613,7 +706,8 @@ export function encodePng(img: RgbaImage): Uint8Array {
     z.set(raw.subarray(start, start + len), zo);
     zo += len;
   }
-  let a = 1, bb = 0;
+  let a = 1,
+    bb = 0;
   for (let i = 0; i < raw.length; i++) {
     a = (a + raw[i]!) % 65521;
     bb = (bb + a) % 65521;

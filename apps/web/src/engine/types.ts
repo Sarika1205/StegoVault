@@ -17,8 +17,7 @@ export interface RgbaImage {
 }
 
 export type Payload =
-  | { kind: 'text'; text: string }
-  | { kind: 'file'; name: string; mime: string; bytes: Uint8Array };
+  { kind: 'text'; text: string } | { kind: 'file'; name: string; mime: string; bytes: Uint8Array };
 
 export type EmbedStage = 'kdf' | 'encrypt' | 'embed';
 export type ExtractStage = 'kdf' | 'extract';
@@ -169,9 +168,7 @@ export type Op = Request['op'];
 export type RequestOf<O extends Op> = Extract<Request, { op: O }>;
 
 /** Main thread → worker. */
-export type ToWorker =
-  | { kind: 'call'; id: number; req: Request }
-  | { kind: 'cancel'; id: number };
+export type ToWorker = { kind: 'call'; id: number; req: Request } | { kind: 'cancel'; id: number };
 
 /** Worker → main thread. */
 export type FromWorker =
