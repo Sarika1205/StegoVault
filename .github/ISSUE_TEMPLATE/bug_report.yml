@@ -1,0 +1,40 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problem? Do not file it here; use the private report link instead (see SECURITY.md).
+        Never paste real passwords or images with real secrets.
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where
+      options: [Website / PWA, Chrome extension, Firefox extension, Python CLI / package]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: v2.0.0
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include image size and format, mode (stealth / deniable / watermark), and message size.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Browser / OS / Python version
