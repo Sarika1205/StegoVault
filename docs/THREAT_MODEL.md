@@ -95,7 +95,7 @@ provides no secrecy.
 | **R**epudiation | Sender later denies having made an image. | Not a goal. Lack of signatures means anyone with the password could have made it. | — |
 | **I**nformation disclosure | Reading the message without the password. | **Yes**, if the password is strong (§5.3). | A1 |
 | | Detecting that a message exists. | **Only against weak adversaries** (E1, classical tests). Not against E4 with modern detectors at moderate fill. | §5.1 |
-| | Revealing the second message of a deniable image. | Content: yes. Existence: **no** under the current format (open finding SR-1). | §5.4 |
+| | Revealing the second message of a deniable image. | Content: yes. Existence: yes against format analysis (both lanes always written, chaff, padding — SR-1/SR-2 fixed in FORMAT rev 2); not against device forensics. | §5.4 |
 | | Metadata leaks (EXIF, file names, download history, clipboard, spell-check). | Partly: output PNG carries no metadata; everything outside the file is up to you. | §5.5, §5.11 |
 | | Password guessing offline. | Rate-limited only by scrypt cost: ~1 000–4 000 guesses/s per high-end GPU (order of magnitude). | §5.3 |
 | **D**enial of service | Huge image / decompression bomb / crafted payload exhausts memory. | Yes, by limits (50 MP, header-first size check, 64 MiB inflate cap with exact length). | §5.12 |
@@ -210,14 +210,11 @@ indistinguishable from random noise. Which message goes in which lane is random.
 
 **Does not — read this before relying on it.**
 
-1. **Open finding SR-1: deniable images are recognisable as deniable.** Under format v2
-   as currently specified, a single-message image uses lane 0 and a deniable image uses
-   lanes 1 and 2. A coercer who obtains one password and knows the format sees that
-   the message came from lane 1 or 2, which tells them a second message almost
-   certainly exists. Until SR-1 is fixed (every image written as two lanes, with
-   random chaff in single-message mode), **deniable mode does not provide deniability
-   against anyone who knows how StegoVault works.** This section will be updated
-   when the format changes.
+1. **Resolved finding SR-1.** Earlier drafts used lane 0 for single messages, which
+   made deniable images recognisable. FORMAT revision 2 writes both lanes in every
+   image (chaff under a discarded random key when there is no decoy) and pads both
+   payloads to the same length (SR-2), so one surrendered password does not reveal
+   whether the other lane holds a message. What remains is below.
 2. **Statistics of both lanes.** A steganalyst can estimate the embedding rate of even
    and odd pixels separately. If your decoy is 40 bytes and the other lane looks
    20 KB full, the story does not hold (SR-2). Make the decoy about as long as the
@@ -442,8 +439,8 @@ Accepted, documented risks in v2:
 
 1. **Detection by modern steganalysis** at moderate fill or with poor covers (§5.1).
    Mitigated only by small messages, good covers, no cover reuse.
-2. **Deniable mode is recognisable** as deniable to anyone holding one password, until
-   SR-1 is fixed; message lengths are not hidden (SR-2).
+2. **Deniability is format-level only.** SR-1/SR-2 are fixed (two lanes always, padding),
+   but device forensics, app history, or a decoy that is implausible can still give it away.
 3. **Weak human passwords** can be brute-forced offline despite scrypt (§5.3).
 4. **Supply chain**: a malicious deploy of the website is detectable, not preventable
    (§5.7, §5.8).
@@ -471,9 +468,9 @@ Plain-English checklist.
    destroyed. Check the survival matrix for your platform.
 6. **Give the file a boring name** and delete the original cover afterwards if its
    existence matters.
-7. **Do not rely on deniable mode** against someone who knows StegoVault until the
-   format issue SR-1 is fixed. If you use it, make the decoy believable and about the
-   same length as the real message.
+7. **Make the decoy believable.** The format hides whether a second message exists,
+   but a decoy that is obviously a decoy does not. Keep both messages about the same
+   length (padding covers small differences).
 8. **Be careful with the clipboard.** Prefer drag-and-drop; clear the clipboard after
    copying a revealed message.
 9. **Close the tab when done.** Strings can linger in memory.
