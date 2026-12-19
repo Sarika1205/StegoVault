@@ -303,11 +303,40 @@ export function wirePasswordToggle(btn: HTMLButtonElement): void {
   });
 }
 
-/** Progress line with a determinate bar, rendered into `root`. */
+const BAR_CELLS = 20;
+
+/**
+ * Progress as terminal log lines: the task, a text bar that fills in, and one line per
+ * quarter reached. The bar is decorative; a visually hidden <progress> carries the value
+ * for assistive technology, and the region stays aria-busy until the result replaces it.
+ */
 export function renderWorking(root: HTMLElement, label: string): (fraction: number) => void {
-  const bar = h('progress', { max: '1', value: '0', 'aria-label': label });
-  root.replaceChildren(h('div', { class: 'working' }, h('p', {}, label), bar));
+  const bar = h('progress', {
+    max: '1',
+    value: '0',
+    'aria-label': label,
+    class: 'visually-hidden',
+  });
+  const text = h('li', { class: 'log-bar', 'aria-hidden': 'true' });
+  const log = h('ol', { class: 'log', id: 'work-log' }, h('li', {}, label));
+  log.append(text);
+  root.setAttribute('aria-busy', 'true');
+  root.replaceChildren(h('div', { class: 'working' }, log, bar));
+  let logged = 0;
+  const draw = (f: number): void => {
+    const filled = Math.round(f * BAR_CELLS);
+    text.textContent = `[${'#'.repeat(filled)}${'.'.repeat(BAR_CELLS - filled)}] ${Math.floor(f * 100)}%`;
+  };
+  draw(0);
   return (f) => {
-    bar.value = Math.max(0, Math.min(1, f));
+    const v = Math.max(0, Math.min(1, f));
+    bar.value = v;
+    draw(v);
+    const quarter = Math.floor(v * 4);
+    while (logged < quarter) {
+      logged++;
+      text.before(h('li', {}, t('progressDone', { pct: logged * 25 })));
+    }
+    if (v >= 1) root.setAttribute('aria-busy', 'false');
   };
 }
