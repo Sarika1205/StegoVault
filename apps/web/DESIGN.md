@@ -1,96 +1,102 @@
 # StegoVault web — design notes
 
-## Concept
+## Concept (v2.1 "terminal")
 
-A field notebook used for dead drops. Warm paper, ink, one signal colour. Each step
-of a task is a numbered **entry** in the margin (italic numeral, a slightly askew
-stamp label, mono metadata) beside a red notebook **margin rule**. The cover photo
-is a print held by two strips of tape. Live numbers sit on an **index card** of
-instrument readings. Results are written in a ledger table. There are no cards in
-a grid, no gradients, no glass, no stock imagery, and no emoji.
+A local hacker terminal that still explains itself. The tool sits in a terminal
+window (title bar, `stegovault: hide`); each page opens with a prompt line
+(`~/stegovault $ hide`) and a blinking caret. Each step is numbered `[01]`, has a
+lowercase mono label, a state tag (`done` / `next` / `waiting`) and one plain
+sentence saying what the step does. Live numbers sit in a monospace HUD with a
+capacity bar drawn in block characters (`█░`). Progress is printed as log lines
+(`[kdf] Deriving key… ok`). A revealed message "decrypts" in place (a text
+scramble that settles left to right). The changed-pixel map glows signal green on
+a dark ghost of the cover. Pictures get crosshair corners.
+
+Texture is CSS only and kept faint: a 32 px grid on the page and a fixed 1-in-3
+scanline overlay (`pointer-events: none`, hidden in forced-colors mode). No
+Matrix rain, no gradients beyond a faint green glow at the top, no glass, no emoji.
 
 Copy is plain and specific: say what happens, what the number means, what to do
-about it. No hype words (the i18n test rejects a list of them).
+about it. No fake jargon, no hype words.
 
-## Palette
+## Palette (dark only)
 
-One accent: oxide vermilion. It is used for state (the current entry, high risk,
-failure, the 10% stealth line, focus rings) and for the shadow of the primary
-button, never as decoration.
+Tokens from `docs/brand/BRAND.md`, plus three derived surfaces.
 
-| Token | Light | Dark |
+| Token | Value | Use |
 |---|---|---|
-| `--paper` (page) | `#F3EBDD` + CSS grain | `#1D1B18` (carbon, not black) |
-| `--paper-deep` (insets, drop zone) | `#E9DFCC` | `#252320` |
-| `--paper-hi` (inputs, cards) | `#FBF7EF` | `#2A2824` |
-| `--ink` | `#1B1A17` | `#EBE3D3` |
-| `--ink-soft` (secondary text) | `#48423A` | `#C9BFAC` |
-| `--ink-faint` (meta, captions) | `#665E51` | `#A69C89` |
-| `--rule-strong` (control borders) | `#7A705F` | `#8C826F` |
-| `--signal` | `#B3361C` | `#EE7552` |
+| `--bg` | `#07090A` | page |
+| `--panel` | `#0D1210` | terminal window |
+| `--panel-hi` | `#121A16` | secondary buttons |
+| `--well` | `#050707` | inputs, HUD, log, pictures |
+| `--accent-dim` | `#0F1F16` | selected segment |
+| `--line` | `#1E2A24` | dividers (decorative only) |
+| `--edge` | `#56695F` | control borders |
+| `--text` | `#D7E4DC` | body |
+| `--muted` | `#8FA399` | secondary text |
+| `--accent` | `#3DFF8B` | focus, primary action, live values, caret |
+| `--warn` | `#FFB020` | warnings, moderate risk |
+| `--danger` | `#FF6B5E` | errors, high risk, over capacity |
 
 ### Contrast (WCAG 2.x, computed)
 
 Text needs 4.5:1 (AA), control boundaries 3:1.
 
-| Pair | Light | Dark |
-|---|---|---|
-| ink on paper | 14.70 | 13.47 |
-| ink on paper-hi | 16.29 | 11.53 |
-| ink-soft on paper | 8.38 | 9.44 |
-| ink-faint on paper | 5.40 | 6.33 |
-| ink-faint on paper-deep (drop zone hint) | 4.84 | 5.77 |
-| ink-faint on paper-hi (readings card) | 5.98 | 5.42 |
-| signal on paper | 5.12 | 5.97 |
-| signal on paper-deep (notes) | 4.59 | 5.45 |
-| signal on paper-hi | 5.68 | 5.12 |
-| paper on ink (primary button) | 14.70 | 13.47 |
-| text on signal (stub bar, high-risk segment) | 5.68 (`#FBF7EF`) | 5.97 (`#1D1B18`) |
-| rule-strong on paper (UI boundary) | 4.12 | 4.53 |
-| rule-strong on paper-deep (UI boundary) | 3.69 | 4.13 |
+| Foreground | on bg | on panel | on well | on accent-dim | on panel-hi |
+|---|---|---|---|---|---|
+| text | 15.22 | 14.42 | 15.41 | 13.05 | 13.52 |
+| muted | 7.47 | 7.08 | 7.56 | 6.41 | 6.64 |
+| accent | 15.08 | 14.29 | 15.27 | 12.93 | 13.40 |
+| warn | 10.91 | 10.33 | 11.04 | 9.35 | 9.69 |
+| danger | 7.14 | 6.76 | 7.23 | 6.12 | 6.34 |
+| edge (UI boundary) | 3.40 | 3.22 | 3.44 | n/a | 3.02 |
 
-axe-core (WCAG 2 A/AA tags) runs in e2e on the hide page, the result state, dark
-mode, reveal and how-it-works, with zero violations.
+bg text on accent (primary button, active state tag, skip link): 15.08. bg text on
+warn (stub bar): 10.91. `--line` (1.34:1) is never the only boundary of a control.
+
+axe-core (WCAG 2 A/AA tags) runs in e2e on the hide page, the result state,
+reveal and how-it-works, with zero violations.
 
 ## Type
 
 | Role | Face | Licence |
 |---|---|---|
-| Headings and text | **Newsreader** (Production Type), variable, optical sizes | SIL OFL 1.1 — `public/fonts/OFL-Newsreader.txt` |
-| Numbers, labels, readings | **IBM Plex Mono** 400/500 | SIL OFL 1.1 — `public/fonts/OFL-IBMPlexMono.txt` |
+| Headings, labels, values, buttons, inputs | **JetBrains Mono** 400/500/700 (latin) | SIL OFL 1.1 — `public/fonts/OFL-JetBrainsMono.txt` |
+| Paragraphs, hints, advice | system sans (`ui-sans-serif, system-ui, "Segoe UI", Roboto`) | — |
 
-All woff2 files are self-hosted (latin / latin-ext subsets from Google Fonts),
-so `font-src 'self'` holds. Italic is used for meaning (entry numerals, advice,
-asides), not for whole paragraphs. Tamil disables synthetic italics
-(`font-synthesis-style: none`) and drops uppercase/letter-spacing on labels.
+The woff2 files are self-hosted (from `@fontsource/jetbrains-mono`), so
+`font-src 'self'` holds.
 
 ## Marks and icons
 
-- `public/logo.svg`: an almond eye whose iris is cut by a keyhole (a real mask, so
-  it works on any background), with three lash ticks. Hand-tuned on a 48 grid.
-- `public/favicon.svg`, PWA icons (`public/icons/*`) rendered from the same
-  geometry by `scripts/make-icons.mjs` (maskable icons keep the mark inside the
-  safe zone).
-- `src/ui/icons.tsx`: 19 icons on a 24 grid, 1.5px stroke, round joins.
+- `public/logo.svg` = `docs/brand/logo.svg`: an image frame, a horizon line and
+  one hidden pixel in signal green. The header uses it inline with
+  `currentColor` for the frame. `public/favicon.svg` is the same file.
+- PWA icons (`public/icons/*`) are rendered from the same geometry on `#07090A`
+  by `scripts/make-icons.mjs` (maskable icons keep the mark in the safe zone).
+- `src/ui/icons.tsx`: icons on a 24 grid, 1.5px stroke, round joins.
 
 ## States
 
-Every panel has designed states: drop zone (empty, drag-over hatch, loading
-spinner, error line), readings (ghost gauges when empty, blinking live dot while
-recomputing, over-capacity in signal), seal (checklist that strikes items through
-and turns unmet items vermilion when you try anyway; staged progress with cancel),
-result (heatmap skeleton, analysis loading line, analysis error), reveal (empty
-slip, generic failure, text slip with copy, file slip with download).
+Every panel has designed states: drop zone (empty with crosshair corners,
+drag-over, loading spinner, error line), readings HUD (`--` placeholders and an
+`idle` tag when empty, `live` tag, over-capacity bar in danger red), seal
+(checklist that turns unmet items amber when you try anyway; log-line progress
+with cancel), result (heatmap skeleton, analysis loading line, analysis error),
+reveal (waiting line with caret, "Decrypting…", generic failure, text slip with
+the scramble reveal and copy, file slip with download).
 
 ## Accessibility
 
 Keyboard: everything is reachable with Tab; the segmented "Text / File" control is
 a radio group with arrow keys; the before/after divider is a native range input
 (arrow keys, Home/End) under the visual handle; the walkthrough is a native modal
-`<dialog>` (focus trapped, Escape closes). Focus is a 2px signal outline.
+`<dialog>` (focus trapped, Escape closes). Focus is a 2px accent outline.
 Screen readers: live meters only announce verdict changes (risk level, fits or
 not), not every keystroke; results and failures are `role=status/alert`.
-`prefers-reduced-motion` removes all animation. `forced-colors` keeps borders.
+`prefers-reduced-motion` removes all animation: the caret stops blinking and the
+scramble reveal is skipped (the real text is in the DOM from the first frame either
+way; the noise is an aria-hidden overlay). `forced-colors` keeps borders.
 
 ## Security-relevant UI rules
 
@@ -98,7 +104,6 @@ not), not every keystroke; results and failures are `role=status/alert`.
 - No `style=` attributes in markup; dynamic values (slider position, gauge fill)
   are set through CSSOM custom properties.
 - Password fields are cleared after hiding or revealing. Nothing secret goes into
-  URLs, storage or the console. localStorage holds only `sv.intro.v1`,
-  `sv.lang`, `sv.theme`.
+  URLs, storage or the console. localStorage holds only `sv.intro.v1`.
 - Reveal failures show one sentence, "Nothing found for this password.", whatever
   the cause.

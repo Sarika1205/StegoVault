@@ -10,9 +10,9 @@ Live demo: <https://sarika1205.github.io/StegoVault/>
 
 | | |
 |---|---|
-| ![Hide screen](apps/web/docs-screens/desktop-light.jpg) | ![Result with meters](apps/web/docs-screens/desktop-result.jpg) |
-| ![Reveal screen](apps/web/docs-screens/desktop-reveal.jpg) | ![How it works](apps/web/docs-screens/desktop-how.jpg) |
-| ![Dark theme](apps/web/docs-screens/desktop-dark.jpg) | ![Tamil interface](apps/web/docs-screens/desktop-tamil.jpg) |
+| ![Hide screen with live readings](apps/web/docs-screens/desktop-hide.jpg) | ![Result: before/after slider and detectability](apps/web/docs-screens/desktop-result.jpg) |
+| ![Reveal screen with the decrypted message](apps/web/docs-screens/desktop-reveal.jpg) | ![Mark an image](apps/web/docs-screens/desktop-mark.jpg) |
+| ![How it works](apps/web/docs-screens/desktop-how.jpg) | ![On a phone](apps/web/docs-screens/mobile.jpg) |
 
 ## The problem
 
