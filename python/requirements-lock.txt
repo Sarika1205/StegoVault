@@ -1,0 +1,14 @@
+# Exact versions used to develop and test the Python package (Python 3.15.3, Windows).
+# Install with: pip install -r requirements-lock.txt
+numpy==2.5.5
+pillow==13.0.0
+cryptography==51.0.1
+cffi==2.1.1
+pycparser==3.12
+# dev
+pytest==9.2.0
+pluggy==1.7.0
+iniconfig==2.3.1
+packaging==26.4
+Pygments==2.21.0
+colorama==0.4.6

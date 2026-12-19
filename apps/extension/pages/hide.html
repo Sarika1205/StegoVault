@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>StegoVault · Hide</title>
+    <link rel="stylesheet" href="../assets/style.css" />
+    <script type="module" src="../assets/hide.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+    <header class="masthead">
+      <svg class="mark" viewBox="0 0 128 128" aria-hidden="true" focusable="false">
+        <path class="mark-eye" d="M14 64A60 60 0 0 1 114 64A60 60 0 0 1 14 64Z" />
+        <circle class="mark-iris" cx="64" cy="64" r="23" />
+        <circle class="mark-key" cx="64" cy="58" r="8.5" />
+        <path class="mark-key" d="M60.5 62H67.5L71.5 79H56.5Z" />
+      </svg>
+      <span class="wordmark" data-i18n="appName">StegoVault</span>
+    </header>
+    <main id="main" class="sheet">
+      <h1 data-i18n="hideTitle">Hide a message in this image</h1>
+      <section id="source" class="source" aria-live="polite"></section>
+
+      <form id="hide-form" class="entry" hidden novalidate>
+        <fieldset class="kind">
+          <legend data-i18n="hideWhat">What to hide</legend>
+          <label
+            ><input type="radio" name="kind" value="text" checked />
+            <span data-i18n="kindText">A message</span></label
+          >
+          <label
+            ><input type="radio" name="kind" value="file" />
+            <span data-i18n="kindFile">A file</span></label
+          >
+        </fieldset>
+        <div class="field" id="message-field">
+          <label for="message" data-i18n="messageLabel">Message</label>
+          <textarea
+            id="message"
+            rows="5"
+            spellcheck="true"
+            data-i18n-placeholder="messagePlaceholder"
+          ></textarea>
+        </div>
+
+        <div class="field" id="file-field" hidden>
+          <label for="payload-file" data-i18n="fileLabel">File to hide</label>
+          <input id="payload-file" type="file" aria-describedby="file-text" />
+          <p class="fine mono" id="file-text" aria-live="polite"></p>
+        </div>
+
+        <dl class="readout" id="readout" aria-live="polite">
+          <div class="readout-row">
+            <dt data-i18n="meterCapacity">Capacity</dt>
+            <dd>
+              <span class="gauge" aria-hidden="true"
+                ><span class="gauge-fill" id="cap-fill"></span
+              ></span>
+              <span class="mono" id="cap-value">0 / 0</span>
+            </dd>
+          </div>
+          <div class="readout-row">
+            <dt data-i18n="meterPsnr">Est. PSNR</dt>
+            <dd><span class="mono" id="psnr-value">-</span></dd>
+          </div>
+          <div class="readout-row">
+            <dt data-i18n="meterRisk">Detection risk</dt>
+            <dd>
+              <span class="risk" id="risk-level" data-level="low"></span>
+              <span class="fine" id="risk-advice"></span>
+            </dd>
+          </div>
+        </dl>
+
+        <div class="field">
+          <label for="password" data-i18n="passwordLabel">Password</label>
+          <div class="pw">
+            <input
+              id="password"
+              type="password"
+              autocomplete="new-password"
+              spellcheck="false"
+              required
+              aria-describedby="strength-text"
+            />
+            <button
+              type="button"
+              class="btn btn-quiet pw-toggle"
+              aria-controls="password confirm"
+              aria-pressed="false"
+              data-i18n="showPassword"
+            >
+              Show
+            </button>
+          </div>
+          <div class="strength" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <p class="fine" id="strength-text" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label for="confirm" data-i18n="confirmLabel">Confirm password</label>
+          <input
+            id="confirm"
+            type="password"
+            autocomplete="new-password"
+            spellcheck="false"
+            required
+            aria-describedby="confirm-text"
+          />
+          <p class="fine" id="confirm-text" aria-live="polite"></p>
+        </div>
+
+        <details class="decoy" id="decoy">
+          <summary data-i18n="decoySummary">Add a decoy (optional)</summary>
+          <p class="fine" data-i18n="decoyExplain">
+            If someone forces you to hand over a password, give them this one: it opens the decoy
+            message, and nothing in the image shows that a second message exists.
+          </p>
+          <div class="field">
+            <label for="decoy-password" data-i18n="decoyPasswordLabel">Decoy password</label>
+            <input
+              id="decoy-password"
+              type="password"
+              autocomplete="new-password"
+              spellcheck="false"
+              aria-describedby="decoy-pw-text"
+            />
+            <p class="fine" id="decoy-pw-text" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="decoy-message" data-i18n="decoyMessageLabel">Decoy message</label>
+            <textarea id="decoy-message" rows="3" spellcheck="true"></textarea>
+          </div>
+        </details>
+
+        <p class="notice notice-error" id="form-error" role="alert" hidden></p>
+        <button id="hide-btn" type="submit" class="btn btn-primary" data-i18n="hideButton">
+          Hide and create PNG
+        </button>
+      </form>
+
+      <section id="result" class="result" aria-live="polite" aria-atomic="true"></section>
+    </main>
+  </body>
+</html>

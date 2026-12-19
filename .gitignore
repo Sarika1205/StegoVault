@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+playwright-report/
+test-results/
+.DS_Store
+*.local
+.env
+.env.*
+/bench-out/
+.claude/
+.npmlog-*

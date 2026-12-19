@@ -1,0 +1,9 @@
+{
+  "extName": { "message": "StegoVault: hide it in plain sight" },
+  "extDescription": {
+    "message": "Hide an encrypted message inside an image, or reveal one. Right-click any image. Runs entirely on your device."
+  },
+  "actionTitle": { "message": "StegoVault" },
+  "menuReveal": { "message": "Reveal hidden message" },
+  "menuHide": { "message": "Hide a message in this image" }
+}

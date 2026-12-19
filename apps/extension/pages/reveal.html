@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>StegoVault · Reveal</title>
+    <link rel="stylesheet" href="../assets/style.css" />
+    <script type="module" src="../assets/reveal.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+    <header class="masthead">
+      <svg class="mark" viewBox="0 0 128 128" aria-hidden="true" focusable="false">
+        <path class="mark-eye" d="M14 64A60 60 0 0 1 114 64A60 60 0 0 1 14 64Z" />
+        <circle class="mark-iris" cx="64" cy="64" r="23" />
+        <circle class="mark-key" cx="64" cy="58" r="8.5" />
+        <path class="mark-key" d="M60.5 62H67.5L71.5 79H56.5Z" />
+      </svg>
+      <span class="wordmark" data-i18n="appName">StegoVault</span>
+    </header>
+    <main id="main" class="sheet">
+      <h1 data-i18n="revealTitle">Reveal a hidden message</h1>
+      <section id="source" class="source" aria-live="polite"></section>
+
+      <form id="reveal-form" class="entry" hidden novalidate>
+        <div class="field">
+          <label for="password" data-i18n="passwordLabel">Password</label>
+          <div class="pw">
+            <input id="password" type="password" autocomplete="off" spellcheck="false" required />
+            <button
+              type="button"
+              class="btn btn-quiet pw-toggle"
+              aria-controls="password"
+              aria-pressed="false"
+              data-i18n="showPassword"
+            >
+              Show
+            </button>
+          </div>
+        </div>
+        <button id="reveal-btn" type="submit" class="btn btn-primary" data-i18n="revealButton">
+          Reveal
+        </button>
+      </form>
+
+      <section id="result" class="result" aria-live="polite" aria-atomic="true"></section>
+    </main>
+  </body>
+</html>

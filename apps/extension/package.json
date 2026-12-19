@@ -1,0 +1,15 @@
+{
+  "name": "@stegovault/extension",
+  "version": "2.0.0-dev",
+  "private": true,
+  "type": "module",
+  "description": "StegoVault browser extension (Chrome MV3 + Firefox MV3).",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "zip": "node scripts/zip.mjs",
+    "icons": "node scripts/icons.mjs",
+    "test": "vitest run --configLoader native",
+    "e2e": "node scripts/build.mjs && playwright test",
+    "typecheck": "tsc --noEmit -p ."
+  }
+}
