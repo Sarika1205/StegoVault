@@ -9,6 +9,8 @@ Key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
 ---
 
+Revision: **2** (2026-12-19) — two lanes always, chaff, padding.
+
 ## 1. Design goals
 
 1. **No plaintext structure in the image.** Without the password, every bit StegoVault
@@ -22,8 +24,11 @@ Key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 4. **Portable.** Only primitives available in both WebCrypto/@noble and the Python
    standard library + `cryptography`: SHA-256, HKDF-SHA256, scrypt, AES-256-CTR,
    AES-256-GCM.
-5. **Deniability.** Two independent messages in disjoint pixel sets ("lanes"); each
-   password reveals only its own.
+5. **Deniability.** Every image has exactly two lanes (disjoint pixel sets), both
+   written, both padded to the same length. Each password reveals only its own lane. A
+   single-message image fills the other lane with *chaff* (random data under a
+   discarded random key), so a coercer who obtains one password cannot tell whether
+   the other lane holds a second message. (Revision 2: see SECURITY_REVIEW.md SR-1/SR-2.)
 
 ## 2. Notation
 
@@ -129,13 +134,25 @@ salt; that is by design (it is a salt, not a secret).
 
 | Lane `L` | Pixels | `N_L` (slots) | Slot `n` → global slot |
 |---|---|---|---|
-| 0 | all | `3·W·H` | `n` |
 | 1 | even `p` | `3·ceil(W·H / 2)` | `3·(2·floor(n/3)) + (n mod 3)` |
 | 2 | odd `p` | `3·floor(W·H / 2)` | `3·(2·floor(n/3) + 1) + (n mod 3)` |
 
-A normal image uses lane 0. A **deniable** image holds two messages, one in lane 1
-and one in lane 2, under different passwords. Lanes 1 and 2 are disjoint pixel sets.
-The encoder picks at random which message (real or decoy) goes in lane 1.
+Lane 0 does not exist in v2 (the value is reserved; decoders MUST NOT try it).
+
+Every image writes **both** lanes:
+
+- **Single message:** the message goes in a uniformly random lane; the other lane
+  receives **chaff**: the full §5.3–§6 procedure run with `master` replaced by 32
+  fresh CSPRNG bytes (immediately discarded, never derived from a password) and a
+  payload of CSPRNG bytes whose length equals the real padded payload length (§5.5).
+  The chaff lane's header/body are therefore AES-GCM output under an unknown key —
+  indistinguishable from a real lane without its key.
+- **Deniable:** message A in lane 1, message B in lane 2, under different passwords;
+  the encoder picks at random which message (real or decoy) goes in lane 1. Both
+  payloads are padded to the same length (§5.5).
+
+The salt (§5.1) is shared by both lanes. The two passwords MUST differ after
+normalisation: compare `UTF-8(NFC(password))` bytes, not raw strings.
 
 ### 5.3 Embedding order
 
@@ -180,13 +197,27 @@ The `payload` (body plaintext):
 | 0 | 1 | kind: `0x01` text, `0x02` file |
 | 1 | 1 | flags: bit 0 = DATA is deflate-raw (RFC 1951); other bits zero |
 | 2 | 4 | `u32be` original (uncompressed) DATA length, ≤ 64 MiB |
-| 6 | … | if kind = file: `u16be(name_len)` ≤ 255, name (UTF-8), `u16be(mime_len)` ≤ 127, mime (ASCII) |
-| … | … | DATA (to the end) |
+| 6 | 4 | `u32be` stored DATA length (bytes of DATA as stored, after optional compression) |
+| 10 | … | if kind = file: `u16be(name_len)` ≤ 255, name (UTF-8), `u16be(mime_len)` ≤ 127, mime (ASCII) |
+| … | stored | DATA |
+| … | … | PADDING: zero bytes to the end of the payload |
 
 Text DATA is UTF-8 (not normalised). Encoders SHOULD compress when that makes the
 payload smaller ("auto"). Decoders MUST inflate with an output cap equal to the
 declared length and reject if the inflated length differs (decompression-bomb
-guard).
+guard). Decoders MUST reject non-zero padding.
+
+**Padding.** Let `u` be the unpadded payload length (header fields + metadata + DATA).
+The padded length is `pad(u) = max(256, ceil(u / 256) · 256)`, capped at the lane
+capacity (§7) — if `pad(u)` exceeds capacity but `u` fits, pad to exactly capacity.
+In deniable mode both payloads are padded to `max(pad(u_A), pad(u_B))` (same cap
+rule using the smaller lane's capacity). Chaff uses the real message's padded length.
+
+**Untrusted metadata.** `name` and `mime` are chosen by the sender. Consumers MUST
+reduce `name` to a single safe path component (strip directories, control and bidi
+characters, Windows-reserved names) and MUST NOT render a file payload inline:
+offer it as an `application/octet-stream` download only. Text payloads are displayed
+as text (never as HTML).
 
 ## 6. LSB matching (the write operation)
 
@@ -212,6 +243,9 @@ that chi-square and RS steganalysis detect.
 capacity_bytes(L) = floor((N_L − 128) / 8) − 48
 ```
 
+Both lanes are always written, so the capacity offered for a message is
+`capacity_bytes(2)` (the smaller lane) whether or not a decoy is used.
+
 (32 bytes header, 16 bytes body tag; the 128 worst-case salt slots are subtracted.)
 `len(payload)` MUST NOT exceed this.
 
@@ -219,7 +253,7 @@ capacity_bytes(L) = floor((N_L − 128) / 8) − 48
 
 ```
 1. Validate W, H (§3). Read salt from S_pub.
-2. master = scrypt(...). For L in (0, 1, 2):
+2. master = scrypt(...). For L in (1, 2):
      read 256 bits along order_L → HDR_CT; try AES-GCM open.
      On failure, try the next lane.
      Verify magic, version = 2, lane = L, mode = 1, zero fields, and
@@ -231,6 +265,15 @@ capacity_bytes(L) = floor((N_L − 128) / 8) − 48
 ```
 
 Decoding never needs more than one scrypt evaluation per password.
+
+**Memory bound.** Implementations SHOULD keep PFY state sparse until the number of
+draws exceeds `N_L / 8`, and MUST check `body_len` against capacity before
+allocating for the body. Browser builds MAY apply a lower pixel limit (25 MP).
+
+**Salt generation.** The salt MUST come from a CSPRNG for every encode and MUST NOT
+be cached or reused. A fixed-salt input exists only for test vectors; in the APIs it
+is named `unsafeFixedSaltForTests` and MUST NOT be reachable from any UI, CLI flag,
+URL, worker message or extension message.
 
 ## 9. Robust watermark mode
 
@@ -253,7 +296,9 @@ cover "grad-v1" (W, H): for each pixel (x, y), channel c in {0,1,2}:
 ```
 
 Each vector records the inputs (`width`, `height`, `cover`, `password`, `salt`,
-`payload` hex, lane / decoy) and intermediate values (`master`, `k_enc`, first slots
+`payload` hex (exact padded container bytes), lane / decoy; for single-message
+vectors also the chaff `master` and chaff payload hex so the chaff lane is
+reproducible) and intermediate values (`master`, `k_enc`, first slots
 of `S_pub` and `order`, `HDR_CT`) plus the SHA-256 of the resulting RGBA buffer, so a
 mismatch can be located to the exact stage. Negative vectors (wrong password,
 tampered bit) MUST fail with the generic error.

@@ -1,0 +1,36 @@
+# Ruff configuration for the Python package in python/.
+# Kept at the repository root so `ruff check python` (as CI runs it) picks it up.
+# Do not add a [tool.ruff] table to python/pyproject.toml: Ruff would use that
+# instead of this file for everything under python/.
+
+target-version = "py311"
+line-length = 100
+src = ["python"]
+extend-exclude = ["node_modules", ".venv", "apps", "packages", "vectors"]
+
+[lint]
+select = [
+  "E",   # pycodestyle errors
+  "W",   # pycodestyle warnings
+  "F",   # pyflakes
+  "I",   # import order
+  "B",   # flake8-bugbear
+  "UP",  # pyupgrade
+  "C4",  # comprehensions
+  "S",   # flake8-bandit (security)
+]
+ignore = [
+  "E501", # line length is the formatter's job
+]
+
+[lint.per-file-ignores]
+# Tests: assert is the point; seeded `random` is fine for fuzz loops (not crypto).
+"python/tests/**" = ["S101", "S311", "S108"]
+# Dev tools (vector generator, benchmarks) may shell out and use seeded random.
+"python/tools/**" = ["S311", "S603", "S607"]
+
+[lint.isort]
+known-first-party = ["stegovault"]
+
+[format]
+quote-style = "double"

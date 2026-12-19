@@ -25,7 +25,9 @@ export interface EmbedOptions {
   payload: Payload;
   decoy?: { password: string; payload: Payload }; // deniable mode: lanes 1 + 2
   compress?: 'auto' | 'never';                    // default 'auto'
-  salt?: Uint8Array;                              // 16 bytes; TESTS ONLY (vectors)
+  unsafeFixedSaltForTests?: Uint8Array;           // 16 bytes; vectors only. Never wire to UI/worker messages
+  unsafeChaffMasterForTests?: Uint8Array;         // 32 bytes; vectors only (single-message chaff key)
+  unsafeChaffPayloadForTests?: Uint8Array;        // vectors only
   laneForReal?: 1 | 2;                            // TESTS ONLY; default random
   onProgress?: (fraction: number, stage: 'kdf' | 'encrypt' | 'embed') => void;
 }
@@ -41,7 +43,7 @@ export function extract(img: RgbaImage, password: string,
   opts?: { onProgress?: (f: number, stage: 'kdf' | 'extract') => void }): Promise<Payload>;
   // throws StegoError('NO_MESSAGE') for wrong password / no message / tampering — never more detail
 
-export function capacity(width: number, height: number, deniable?: boolean): number; // max payload bytes (per message)
+export function capacity(width: number, height: number): number; // max payload bytes per message (= capacity of lane 2)
 export function payloadSize(payload: Payload, compress?: 'auto' | 'never'): Promise<number>; // encoded payload bytes
 
 // ---- live estimates (cheap, synchronous, no crypto) ----
@@ -78,7 +80,7 @@ export type StegoErrorCode =
 from stegovault import embed, extract, capacity, Payload, StegoError
 from stegovault.image import load_rgba, save_png   # numpy uint8 (H, W, 4)
 
-res = embed(cover_rgba, password, payload, decoy=None, compress="auto", salt=None)
+res = embed(cover_rgba, password, payload, decoy=None, compress="auto")  # test-only: unsafe_fixed_salt_for_tests=...
 payload = extract(stego_rgba, password)            # raises StegoError("NO_MESSAGE")
 ```
 
