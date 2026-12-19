@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F3EBDD" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1D1B18" media="(prefers-color-scheme: dark)" />
+    <meta
+      name="description"
+      content="Hide a message or a small file inside a picture, locked with a password. Runs entirely in your browser: no server, no uploads, works offline."
+    />
+    <title>StegoVault — Hide it in plain sight.</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="preload" href="./fonts/newsreader-latin.woff2" as="font" type="font/woff2" crossorigin />
+  </head>
+  <body>
+    <div id="app">
+      <p class="boot">Opening the notebook…</p>
+      <noscript><p class="boot">StegoVault runs entirely in your browser and needs JavaScript to do so.</p></noscript>
+    </div>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>
