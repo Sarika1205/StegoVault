@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sniffImage } from '../src/shared/image-sniff';
-import { encodePng } from '../src/engine/stub-core';
+import { encodePng } from '@stegovault/core';
 
 function bytes(...parts: (number[] | string)[]): Uint8Array {
   const out: number[] = [];

@@ -1,6 +1,5 @@
 {
   "appName": "StegoVault",
-  "stubBanner": "Development build: a fake engine is wired in. Nothing is encrypted or hidden.",
   "skip": "Skip to content",
 
   "popupLine1": "Hide an encrypted message inside an image, or reveal one.",
@@ -75,5 +74,18 @@
   "hideSamePw": "The passwords must differ.",
   "hideEmpty": "Write a message first.",
   "notePageUnchanged": "The image on the page is not changed. This is a new file on your device.",
-  "noteRecompress": "Send it as a file or document. Messaging apps recompress photos, which destroys the message."
+  "noteRecompress": "Send it as a file or document. Messaging apps recompress photos, which destroys the message.",
+  "hideWhat": "What to hide",
+  "kindText": "A message",
+  "kindFile": "A file",
+  "fileLabel": "File to hide",
+  "fileChosen": "{name} · {size} B",
+  "hideNoFile": "Choose a file to hide.",
+  "decoySummary": "Add a decoy (optional)",
+  "decoyExplain": "If someone forces you to hand over a password, give them this one: it opens the decoy message, and nothing in the image shows that a second message exists.",
+  "decoyPasswordLabel": "Decoy password",
+  "decoyMessageLabel": "Decoy message",
+  "decoyIncomplete": "Give the decoy both a password and a message, or leave both empty.",
+  "decoyWeak": "Choose a stronger decoy password.",
+  "decoySamePw": "The decoy password must differ from the real one."
 }

@@ -57,12 +57,15 @@ function requireImage(): RgbaImage {
   return image;
 }
 
-async function estimate(payload: Payload): Promise<Estimate> {
+async function estimate(payload: Payload, decoy?: Payload): Promise<Estimate> {
   const img = requireImage();
-  const payloadBytes = await engine.payloadSize(payload);
+  // Both lanes are padded to the larger message, so that one drives the estimate.
+  const payloadBytes = Math.max(
+    await engine.payloadSize(payload),
+    decoy ? await engine.payloadSize(decoy) : 0,
+  );
   const cap = engine.capacity(img.width, img.height);
-  const slots = 3 * img.width * img.height;
-  const fill = Math.min(1, (payloadBytes * 8) / slots);
+  const fill = Math.min(1, engine.estimateFill(img.width, img.height, Math.min(payloadBytes, cap)));
   return {
     payloadBytes,
     capacity: cap,
@@ -80,20 +83,37 @@ async function handle(
     case 'load':
       return load(req.bytes);
     case 'estimate':
-      return estimate(req.payload);
+      return estimate(req.payload, req.decoy);
     case 'strength':
       return engine.passwordStrength(req.password);
     case 'hide': {
+      // The core leaves password policy to callers; enforce it here, not only in the page.
+      const blocked = (pw: string): boolean => engine.passwordStrength(pw).blocked;
+      if (blocked(req.password) || (req.decoy && blocked(req.decoy.password)))
+        throw Object.assign(new Error('weak'), { code: 'WEAK_PASSWORD' });
+      // Only these fields cross into the core: never any unsafe* test option.
       const res = await engine.embed(requireImage(), {
         password: req.password,
         payload: req.payload,
+        ...(req.decoy
+          ? { decoy: { password: req.decoy.password, payload: req.decoy.payload } }
+          : {}),
         onProgress: progress,
       });
       const png = engine.encodePng(res.image);
       return { png, psnr: res.psnr, fill: res.fill, changedSlots: res.changedSlots };
     }
-    case 'reveal':
-      return engine.extract(requireImage(), req.password, { onProgress: progress });
+    case 'reveal': {
+      const p = await engine.extract(requireImage(), req.password, { onProgress: progress });
+      // Sender-chosen name and type are untrusted: sanitize the name, offer only raw bytes.
+      return p.kind === 'file'
+        ? {
+            ...p,
+            name: engine.safeFileName(p.name, 'hidden-file'),
+            mime: 'application/octet-stream',
+          }
+        : p;
+    }
   }
 }
 

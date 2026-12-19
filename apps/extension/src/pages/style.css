@@ -111,17 +111,6 @@ body.popup {
   letter-spacing: 0.01em;
 }
 
-.stub-banner {
-  margin: 0;
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  padding: 0.45rem 1.25rem;
-  background: var(--ink);
-  color: var(--paper);
-  font: 0.8rem/1.4 var(--mono);
-}
-
 /* ---------- sheet ---------- */
 .sheet {
   max-inline-size: 36rem;
@@ -360,6 +349,48 @@ p {
   display: grid;
   gap: 0.35rem;
 }
+.kind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.kind legend {
+  float: inline-start;
+  inline-size: 100%;
+  margin-block-end: 0.35rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.kind label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 400;
+}
+.kind input {
+  inline-size: auto;
+  accent-color: var(--ink);
+}
+.decoy {
+  display: grid;
+  gap: 0.75rem;
+  border-inline-start: 2px solid var(--rule);
+  padding-inline-start: 0.9rem;
+}
+.decoy summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.decoy[open] summary {
+  margin-block-end: 0.5rem;
+}
+.decoy > .fine {
+  margin: 0 0 0.75rem;
+}
 .field .fine {
   margin: 0;
   min-block-size: 1.2em;
@@ -377,6 +408,10 @@ textarea {
   background: var(--paper);
   color: var(--ink);
   font: 1rem/1.45 var(--sans);
+}
+input[type='file'] {
+  padding: 0.4rem;
+  border-style: dashed;
 }
 input[type='password'],
 #password,

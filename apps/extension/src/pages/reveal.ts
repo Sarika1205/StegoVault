@@ -9,7 +9,7 @@ import {
   renderWorking,
   wirePasswordToggle,
 } from './common';
-import { $, h, icon, safeFileName } from './dom';
+import { $, h, icon } from './dom';
 
 initPage();
 
@@ -55,7 +55,7 @@ function showPayload(p: Payload): void {
     );
     return;
   }
-  const name = safeFileName(p.name, 'hidden-file');
+  const name = p.name; // already passed through the core's safeFileName in the worker
   downloadUrl = URL.createObjectURL(
     new Blob([p.bytes as BlobPart], { type: 'application/octet-stream' }),
   );
@@ -64,12 +64,7 @@ function showPayload(p: Payload): void {
       'div',
       { class: 'found' },
       h('h2', {}, t('revealFile')),
-      h(
-        'p',
-        { class: 'mono' },
-        icon('file'),
-        ` ${name} · ${p.bytes.length.toLocaleString()} B · ${p.mime}`,
-      ),
+      h('p', { class: 'mono' }, icon('file'), ` ${name} · ${p.bytes.length.toLocaleString()} B`),
       h(
         'a',
         { class: 'btn', href: downloadUrl, download: name, id: 'download-file' },

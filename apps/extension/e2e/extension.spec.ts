@@ -1,14 +1,20 @@
 /**
  * End-to-end: load the unpacked Chrome build into Chromium and drive the real pages.
- * Runs against whatever engine src/engine/index.ts wires in (the stub until the core lands).
+ * Runs the real @stegovault/core. scrypt takes ~1.5 s per password, so crypto waits are long.
  */
 import { chromium, expect, test, type BrowserContext, type Worker } from '@playwright/test';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { encodePng, STUB_MESSAGE, STUB_PASSWORD } from '../src/engine/stub-core';
+import { encodePng } from '@stegovault/core';
+
+const PASSWORD = 'correct horse battery staple ledger';
+const DECOY_PASSWORD = 'umbrella quartz meadow lantern ferry';
+const MESSAGE = 'Meet at the old mill at six.';
+/** Generous: embed/extract each run scrypt (~1.5 s, more on a loaded CI box). */
+const CRYPTO = { timeout: 30_000 };
 
 const extPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist-chrome');
 const built = existsSync(join(extPath, 'manifest.json'));
@@ -111,17 +117,17 @@ test('hide → download PNG → reveal round trip (file picker path)', async () 
       .setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: COVER });
     await expect(hide.locator('#image-info')).toContainText('96 × 96');
 
-    await hide.locator('#message').fill('Meet at the old mill at six.');
+    await hide.locator('#message').fill(MESSAGE);
     await expect(hide.locator('#cap-value')).toContainText('/');
     await expect(hide.locator('#risk-level')).not.toBeEmpty();
 
     await hide.locator('#password').fill('password');
     await expect(hide.locator('#strength-text')).toContainText(/weak/i);
-    await hide.locator('#password').fill(STUB_PASSWORD);
-    await hide.locator('#confirm').fill(STUB_PASSWORD);
+    await hide.locator('#password').fill(PASSWORD);
+    await hide.locator('#confirm').fill(PASSWORD);
     await hide.locator('#hide-btn').click();
     const link = hide.locator('#download-png');
-    await expect(link).toBeVisible();
+    await expect(link).toBeVisible(CRYPTO);
     await expect(hide.getByText('The image on the page is not changed')).toBeVisible();
     await expect(hide.getByText('Messaging apps recompress photos')).toBeVisible();
     const [download] = await Promise.all([hide.waitForEvent('download'), link.click()]);
@@ -135,15 +141,79 @@ test('hide → download PNG → reveal round trip (file picker path)', async () 
     await reveal.locator('#file-input').setInputFiles(saved);
     await expect(reveal.locator('#image-info')).toContainText('96 × 96');
 
+    // Wrong password: the same generic answer as an image with nothing in it.
     await reveal.locator('#password').fill('not the password');
     await reveal.locator('#reveal-btn').click();
     await expect(reveal.locator('#nothing-found')).toContainText(
       'Nothing found for this password.',
+      CRYPTO,
     );
+    await expect(reveal.locator('#found-text')).toHaveCount(0);
 
-    await reveal.locator('#password').fill(STUB_PASSWORD);
+    await reveal.locator('#password').fill(PASSWORD);
     await reveal.locator('#reveal-btn').click();
-    await expect(reveal.locator('#found-text')).toHaveText(STUB_MESSAGE);
+    await expect(reveal.locator('#found-text')).toHaveText(MESSAGE, CRYPTO);
+    await reveal.close();
+    await hide.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('hide a file with a decoy; each password opens its own message', async () => {
+  test.setTimeout(120_000);
+  const dir = mkdtempSync(join(tmpdir(), 'sv-dl-'));
+  try {
+    const hide = await context.newPage();
+    await hide.goto(`chrome-extension://${extId}/pages/hide.html`);
+    await hide
+      .locator('#file-input')
+      .setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: COVER });
+    await expect(hide.locator('#image-info')).toContainText('96 × 96');
+
+    await hide.getByLabel('A file').check();
+    await expect(hide.locator('#message')).toBeHidden();
+    const secret = Buffer.from('ledger: 4 crates, pier 9\n');
+    await hide
+      .locator('#payload-file')
+      .setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: secret });
+    await expect(hide.locator('#file-text')).toContainText('notes.txt');
+
+    await hide.locator('#password').fill(PASSWORD);
+    await hide.locator('#confirm').fill(PASSWORD);
+    await hide.locator('#decoy summary').click();
+    await expect(hide.getByText('nothing in the image shows that a second message')).toBeVisible();
+    // The decoy password must differ from the real one.
+    await hide.locator('#decoy-password').fill(PASSWORD);
+    await hide.locator('#decoy-message').fill('Shopping: eggs, bread.');
+    await hide.locator('#hide-btn').click();
+    await expect(hide.locator('#form-error')).toContainText('must differ');
+    await hide.locator('#decoy-password').fill(DECOY_PASSWORD);
+    await hide.locator('#hide-btn').click();
+    const link = hide.locator('#download-png');
+    await expect(link).toBeVisible(CRYPTO);
+    await expect(hide.getByText('The image on the page is not changed')).toBeVisible();
+    const [download] = await Promise.all([hide.waitForEvent('download'), link.click()]);
+    const saved = join(dir, 'stego.png');
+    await download.saveAs(saved);
+
+    const reveal = await context.newPage();
+    await reveal.goto(`chrome-extension://${extId}/pages/reveal.html`);
+    await reveal.locator('#file-input').setInputFiles(saved);
+    await expect(reveal.locator('#image-info')).toContainText('96 × 96');
+    await reveal.locator('#password').fill(DECOY_PASSWORD);
+    await reveal.locator('#reveal-btn').click();
+    await expect(reveal.locator('#found-text')).toHaveText('Shopping: eggs, bread.', CRYPTO);
+
+    await reveal.locator('#password').fill(PASSWORD);
+    await reveal.locator('#reveal-btn').click();
+    const fileLink = reveal.locator('#download-file');
+    await expect(fileLink).toBeVisible(CRYPTO);
+    const [fileDl] = await Promise.all([reveal.waitForEvent('download'), fileLink.click()]);
+    expect(fileDl.suggestedFilename()).toBe('notes.txt');
+    const out = join(dir, 'out.bin');
+    await fileDl.saveAs(out);
+    expect(readFileSync(out).equals(secret)).toBe(true);
     await reveal.close();
     await hide.close();
   } finally {

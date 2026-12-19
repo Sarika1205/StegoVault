@@ -1,4 +1,4 @@
-import type { PasswordStrength } from '../engine/types';
+import type { PasswordStrength, Payload } from '../engine/types';
 import { t, type MessageKey } from '../i18n';
 import { EngineClient } from '../shared/worker-client';
 import type { Estimate } from '../worker/protocol';
@@ -31,11 +31,36 @@ const riskAdvice = $('#risk-advice');
 const strengthBar = $('.strength');
 const strengthText = $('#strength-text');
 const confirmText = $('#confirm-text');
+const messageField = $('#message-field');
+const fileField = $('#file-field');
+const payloadFile = $('#payload-file') as HTMLInputElement;
+const fileText = $('#file-text');
+const decoy = $('#decoy') as HTMLDetailsElement;
+const decoyPassword = $('#decoy-password') as HTMLInputElement;
+const decoyMessage = $('#decoy-message') as HTMLTextAreaElement;
+const decoyPwText = $('#decoy-pw-text');
 
 let loaded: Loaded | null = null;
 let estimate: Estimate | null = null;
 let strength: PasswordStrength | null = null;
 let resultUrl: string | null = null;
+let file: Extract<Payload, { kind: 'file' }> | null = null;
+
+function kind(): 'text' | 'file' {
+  return (form.elements.namedItem('kind') as RadioNodeList).value === 'file' ? 'file' : 'text';
+}
+
+/** What will be hidden, or null when nothing has been entered yet. */
+function realPayload(): Payload | null {
+  if (kind() === 'file') return file;
+  return message.value ? { kind: 'text', text: message.value } : null;
+}
+
+/** The decoy, when either decoy field has been filled in. */
+function decoyInput(): { password: string; text: string } | null {
+  if (!decoy.open || (!decoyPassword.value && !decoyMessage.value)) return null;
+  return { password: decoyPassword.value, text: decoyMessage.value };
+}
 
 wirePasswordToggle($('.pw-toggle') as HTMLButtonElement);
 
@@ -56,7 +81,12 @@ async function refreshEstimate(): Promise<void> {
   if (!loaded) return;
   const seq = ++estimateSeq;
   try {
-    const e = await engine.call({ op: 'estimate', payload: { kind: 'text', text: message.value } });
+    const d = decoyInput();
+    const e = await engine.call({
+      op: 'estimate',
+      payload: realPayload() ?? { kind: 'text', text: '' },
+      ...(d ? { decoy: { kind: 'text', text: d.text } as const } : {}),
+    });
     if (seq !== estimateSeq) return;
     estimate = e;
     renderEstimate(e);
@@ -112,6 +142,37 @@ function refreshConfirm(): void {
 }
 
 message.addEventListener('input', () => void refreshEstimate());
+decoyMessage.addEventListener('input', () => void refreshEstimate());
+decoy.addEventListener('toggle', () => void refreshEstimate());
+decoyPassword.addEventListener('input', () => {
+  decoyPwText.textContent =
+    decoyPassword.value && decoyPassword.value === password.value ? t('decoySamePw') : '';
+  void refreshEstimate();
+});
+form.addEventListener('change', (ev) => {
+  if ((ev.target as HTMLInputElement).name !== 'kind') return;
+  const isFile = kind() === 'file';
+  messageField.hidden = isFile;
+  fileField.hidden = !isFile;
+  void refreshEstimate();
+});
+payloadFile.addEventListener('change', () => {
+  const f = payloadFile.files?.[0];
+  file = null;
+  fileText.textContent = '';
+  if (!f) return void refreshEstimate();
+  void f.arrayBuffer().then((buf) => {
+    if (payloadFile.files?.[0] !== f) return;
+    file = {
+      kind: 'file',
+      name: f.name,
+      mime: f.type || 'application/octet-stream',
+      bytes: new Uint8Array(buf),
+    };
+    fileText.textContent = t('fileChosen', { name: f.name, size: f.size.toLocaleString() });
+    void refreshEstimate();
+  });
+});
 password.addEventListener('input', () => void refreshStrength());
 confirmPw.addEventListener('input', refreshConfirm);
 
@@ -123,25 +184,46 @@ function fail(key: MessageKey | string, focus?: HTMLElement): void {
 
 form.addEventListener('submit', (ev) => {
   ev.preventDefault();
+  void submit();
+});
+
+async function submit(): Promise<void> {
   formError.hidden = true;
   if (!loaded) return;
-  if (!message.value) return fail(t('hideEmpty'), message);
+  const payload = realPayload();
+  if (!payload)
+    return kind() === 'file' ? fail(t('hideNoFile'), payloadFile) : fail(t('hideEmpty'), message);
+  const payloadInput = kind() === 'file' ? payloadFile : message;
   if (estimate && estimate.payloadBytes > estimate.capacity)
-    return fail(t('hideTooLarge'), message);
+    return fail(t('hideTooLarge'), payloadInput);
   if (!strength || strength.blocked || !password.value) return fail(t('hideWeak'), password);
   if (password.value !== confirmPw.value) return fail(t('mismatch'), confirmPw);
+  const d = decoyInput();
+  if (d) {
+    if (!d.password) return fail(t('decoyIncomplete'), decoyPassword);
+    if (!d.text) return fail(t('decoyIncomplete'), decoyMessage);
+    if (d.password === password.value) return fail(t('decoySamePw'), decoyPassword);
+    const ds = await engine.call({ op: 'strength', password: d.password });
+    if (ds.blocked) return fail(t('decoyWeak'), decoyPassword);
+  }
 
   const name = safeFileName(loaded.name, 'image');
   button.disabled = true;
   const progress = renderWorking(result, t('hideWorking'));
   engine
     .call(
-      { op: 'hide', password: password.value, payload: { kind: 'text', text: message.value } },
+      {
+        op: 'hide',
+        password: password.value,
+        payload,
+        ...(d ? { decoy: { password: d.password, payload: { kind: 'text', text: d.text } } } : {}),
+      },
       (f) => progress(f),
     )
     .then((r) => {
       password.value = '';
       confirmPw.value = '';
+      decoyPassword.value = '';
       strengthBar.dataset.score = '';
       strengthText.textContent = '';
       if (resultUrl) URL.revokeObjectURL(resultUrl);
@@ -179,12 +261,12 @@ form.addEventListener('submit', (ev) => {
     .catch((e: unknown) => {
       const code = codeOf(e);
       result.replaceChildren();
-      if (code === 'TOO_LARGE') fail(t('hideTooLarge'), message);
+      if (code === 'TOO_LARGE') fail(t('hideTooLarge'), payloadInput);
       else if (code === 'WEAK_PASSWORD') fail(t('hideWeak'), password);
-      else if (code === 'SAME_PASSWORD') fail(t('hideSamePw'), password);
+      else if (code === 'SAME_PASSWORD') fail(t('decoySamePw'), decoyPassword);
       else fail(errorMessage(code));
     })
     .finally(() => {
       button.disabled = false;
     });
-});
+}

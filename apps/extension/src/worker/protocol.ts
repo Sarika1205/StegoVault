@@ -9,6 +9,7 @@ export interface LoadedInfo {
 }
 
 export interface Estimate {
+  /** Unpadded size of the larger message (real or decoy); each must fit `capacity`. */
   payloadBytes: number;
   capacity: number;
   fill: number;
@@ -25,9 +26,14 @@ export interface HideResult {
 
 export type Request =
   | { op: 'load'; bytes: Uint8Array }
-  | { op: 'estimate'; payload: Payload }
+  | { op: 'estimate'; payload: Payload; decoy?: Payload }
   | { op: 'strength'; password: string }
-  | { op: 'hide'; password: string; payload: Payload }
+  | {
+      op: 'hide';
+      password: string;
+      payload: Payload;
+      decoy?: { password: string; payload: Payload };
+    }
   | { op: 'reveal'; password: string };
 
 export interface ResponseMap {
