@@ -246,6 +246,7 @@ function EmbedPart({ img }: { img: Img }) {
       <Entry
         no={1}
         label={t('mark.entry.image')}
+        hint={t('mark.hint.image')}
         id="mark-image"
         state={ready ? 'done' : 'active'}
         meta={<ImageMeta state={img.state} showRoom={false} />}
@@ -262,6 +263,7 @@ function EmbedPart({ img }: { img: Img }) {
       <Entry
         no={2}
         label={t('mark.entry.tag')}
+        hint={t('mark.hint.tag')}
         id="mark-tag"
         state={key && parsed.ok ? 'done' : 'idle'}
       >
@@ -352,7 +354,13 @@ function EmbedPart({ img }: { img: Img }) {
       </Entry>
 
       {phase.kind === 'done' && (
-        <Entry no={3} label={t('mark.entry.result')} id="mark-result" state="done">
+        <Entry
+          no={3}
+          label={t('mark.entry.result')}
+          hint={t('mark.hint.result')}
+          id="mark-result"
+          state="done"
+        >
           <h3 class="result-title" tabIndex={-1} ref={head}>
             {phase.out.verified ? t('mark.done') : t('mark.doneWeak')}
           </h3>
@@ -475,6 +483,7 @@ function DetectPart({ img }: { img: Img }) {
       <Entry
         no={1}
         label={t('mark.entry.image')}
+        hint={t('mark.hint.checkImage')}
         id="mark-check-image"
         state={ready ? 'done' : 'active'}
         meta={<ImageMeta state={img.state} showRoom={false} />}
@@ -482,7 +491,13 @@ function DetectPart({ img }: { img: Img }) {
         <ImagePicker id="mark-check-image" state={img.state} onFile={img.load} disabled={working} />
       </Entry>
 
-      <Entry no={2} label={t('mark.key')} id="mark-check-keyentry" state={key ? 'done' : 'idle'}>
+      <Entry
+        no={2}
+        label={t('mark.key')}
+        hint={t('mark.hint.checkKey')}
+        id="mark-check-keyentry"
+        state={key ? 'done' : 'idle'}
+      >
         <form
           class="reveal-form"
           onSubmit={(e) => {
@@ -522,6 +537,7 @@ function DetectPart({ img }: { img: Img }) {
       <Entry
         no={3}
         label={t('mark.entry.finding')}
+        hint={t('mark.hint.finding')}
         id="mark-check-result"
         state={phase.kind === 'done' ? 'done' : 'idle'}
       >

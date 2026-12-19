@@ -1,15 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
-  <title>StegoVault</title>
-  <defs>
-    <mask id="k">
-      <rect width="48" height="48" fill="#fff"/>
-      <circle cx="24" cy="21.6" r="3.1" fill="#000"/>
-      <path d="M22.35 23.4h3.3l1.05 7.1h-5.4Z" fill="#000"/>
-    </mask>
-  </defs>
-  <g fill="none" stroke="#1B1A17" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M3.5 24C9.2 14.6 16.2 10.4 24 10.4S38.8 14.6 44.5 24C38.8 33.4 31.8 37.6 24 37.6S9.2 33.4 3.5 24Z" stroke-width="2.6"/>
-    <path d="M8.6 17.2 5.9 14.4M39.4 17.2l2.7-2.8M24 10.4V6.6" stroke-width="2.2"/>
-  </g>
-  <circle cx="24" cy="24" r="10.2" fill="#1B1A17" mask="url(#k)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="StegoVault">
+  <!-- image frame -->
+  <rect x="3" y="3" width="26" height="26" rx="3" fill="none" stroke="#D7E4DC" stroke-width="2.5"/>
+  <!-- horizon line of the picture -->
+  <path d="M3 22l8-7 6 5 4-3 8 6" fill="none" stroke="#D7E4DC" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- the one hidden pixel -->
+  <rect x="20" y="8" width="5" height="5" fill="#3DFF8B"/>
 </svg>

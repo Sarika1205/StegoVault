@@ -1,13 +1,14 @@
 import type { Estimate, RiskLevel } from '../engine/types';
 import { useI18n } from '../i18n';
-import { BarFill } from './parts';
+import { Blocks } from './parts';
 
 const LEVELS: RiskLevel[] = ['low', 'moderate', 'high'];
 
 /**
- * Live instrument readings for the hide flow: capacity, estimated PSNR and
- * detection risk. Numbers update as you type; only changes in the verdict
- * (risk level, fits / doesn't fit) are announced to screen readers.
+ * Live readings for the hide flow, drawn as a monospace HUD: capacity (a
+ * block-character bar), estimated PSNR and detection risk. Numbers update as
+ * you type; only changes in the verdict (risk level, fits / doesn't fit) are
+ * announced to screen readers.
  */
 export function Readings(props: {
   estimate: Estimate | null;
@@ -18,17 +19,23 @@ export function Readings(props: {
 }) {
   const { t, num, pct, bytes } = useI18n();
   const e = props.estimate;
+  const headId = `readings-h-${props.idSuffix}`;
 
   if (!props.hasImage || !e) {
     return (
-      <aside class="readings readings--empty" aria-labelledby={`readings-h-${props.idSuffix}`}>
-        <ReadingsHead id={`readings-h-${props.idSuffix}`} />
+      <aside class="readings readings--empty" aria-labelledby={headId}>
+        <ReadingsHead id={headId} live={false} />
+        <dl class="hud">
+          {(['capacity', 'psnr', 'risk'] as const).map((k) => (
+            <div class="hud-row" key={k}>
+              <dt class="hud-label">{t(`readings.${k}`)}</dt>
+              <dd class="hud-value muted" aria-hidden="true">
+                --
+              </dd>
+            </div>
+          ))}
+        </dl>
         <p class="small muted">{t('readings.empty')}</p>
-        <div class="gauge-ghost" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </div>
       </aside>
     );
   }
@@ -41,69 +48,55 @@ export function Readings(props: {
     : `${t('readings.risk')}: ${t(`risk.${e.risk}`)}. ${t(`risk.advice.${e.risk}`)}`;
 
   return (
-    <aside
-      class={`readings${props.pending ? ' is-pending' : ''}`}
-      aria-labelledby={`readings-h-${props.idSuffix}`}
-    >
-      <ReadingsHead id={`readings-h-${props.idSuffix}`} />
-      <div class="reading">
-        <div class="reading-head">
-          <span class="reading-label">{t('readings.capacity')}</span>
-          <span class="reading-value mono" data-testid="capacity-value">
-            {t('readings.capacityValue', { used: bytes(used), total: bytes(e.capacity) })}
-          </span>
-        </div>
-        <div class={`gauge${e.fits ? '' : ' is-over'}`} aria-hidden="true">
-          <BarFill fraction={ratio} />
-          <span class="gauge-mark" title="10%" />
-        </div>
-        <div class="gauge-scale mono" aria-hidden="true">
-          <span>0</span>
-          <span class="gauge-scale-mark">10%</span>
-          <span>100%</span>
-        </div>
-        <p class="small mono" data-testid="fill-value">
-          {e.fits ? (
-            t('readings.fill', { pct: pct(ratio) })
-          ) : (
-            <strong class="signal">{t('readings.over', { over: bytes(used - e.capacity) })}</strong>
-          )}
-        </p>
-        {props.deniable && <p class="small muted">{t('readings.perMessage')}</p>}
-      </div>
-
-      <div class="reading">
-        <div class="reading-head">
-          <span class="reading-label">{t('readings.psnr')}</span>
-        </div>
-        <p class="reading-big mono" data-testid="psnr-value">
-          {psnr}
-        </p>
-        <p class="small muted">{t('readings.psnrHint')}</p>
-      </div>
-
-      <div class="reading">
-        <div class="reading-head">
-          <span class="reading-label">{t('readings.risk')}</span>
-          <span
-            class={`reading-value mono risk-word risk-word--${e.risk}`}
-            data-testid="risk-value"
-          >
-            {t(`risk.${e.risk}`)}
-          </span>
-        </div>
-        <div class="risk" aria-hidden="true">
-          {LEVELS.map((l) => (
-            <span
-              key={l}
-              class={`risk-seg risk-seg--${l}${l === e.risk ? ' on' : ''}${LEVELS.indexOf(l) < LEVELS.indexOf(e.risk) ? ' past' : ''}`}
-            >
-              {t(`risk.${l}`)}
+    <aside class={`readings${props.pending ? ' is-pending' : ''}`} aria-labelledby={headId}>
+      <ReadingsHead id={headId} live />
+      <dl class="hud">
+        <div class={`hud-row${e.fits ? '' : ' is-over'}`}>
+          <dt class="hud-label">{t('readings.capacity')}</dt>
+          <dd class="hud-value">
+            <span class="hud-num" data-testid="capacity-value">
+              {t('readings.capacityValue', { used: bytes(used), total: bytes(e.capacity) })}
             </span>
-          ))}
+            <Blocks fraction={ratio} />
+            <span class="hud-sub" data-testid="fill-value">
+              {e.fits ? (
+                t('readings.fill', { pct: pct(ratio) })
+              ) : (
+                <strong class="danger">
+                  {t('readings.over', { over: bytes(used - e.capacity) })}
+                </strong>
+              )}
+            </span>
+            {props.deniable && <span class="hud-sub muted">{t('readings.perMessage')}</span>}
+          </dd>
         </div>
-        <p class="advice">{t(`risk.advice.${e.risk}`)}</p>
-      </div>
+        <div class="hud-row">
+          <dt class="hud-label">{t('readings.psnr')}</dt>
+          <dd class="hud-value">
+            <span class="hud-big" data-testid="psnr-value">
+              {psnr}
+            </span>
+            <span class="hud-sub muted">{t('readings.psnrHint')}</span>
+          </dd>
+        </div>
+        <div class="hud-row">
+          <dt class="hud-label">{t('readings.risk')}</dt>
+          <dd class="hud-value">
+            <span class={`hud-big risk-word risk-word--${e.risk}`} data-testid="risk-value">
+              {t(`risk.${e.risk}`)}
+            </span>
+            <span class="risk" aria-hidden="true">
+              {LEVELS.map((l) => (
+                <span
+                  key={l}
+                  class={`risk-seg risk-seg--${l}${LEVELS.indexOf(l) <= LEVELS.indexOf(e.risk) ? ' on' : ''}`}
+                />
+              ))}
+            </span>
+            <span class="hud-sub advice">{t(`risk.advice.${e.risk}`)}</span>
+          </dd>
+        </div>
+      </dl>
       <p class="visually-hidden" role="status">
         {verdict}
       </p>
@@ -111,15 +104,15 @@ export function Readings(props: {
   );
 }
 
-function ReadingsHead({ id }: { id: string }) {
+function ReadingsHead({ id, live }: { id: string; live: boolean }) {
   const { t } = useI18n();
   return (
     <div class="readings-head">
       <h3 class="stamp" id={id}>
         {t('readings.title')}
       </h3>
-      <span class="live-dot mono" aria-hidden="true">
-        {t('readings.live')}
+      <span class={`live-dot mono${live ? ' is-live' : ''}`} aria-hidden="true">
+        {live ? t('readings.live') : t('readings.idle')}
       </span>
     </div>
   );

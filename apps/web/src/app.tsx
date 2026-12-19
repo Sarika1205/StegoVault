@@ -8,12 +8,18 @@ import { Icon, Logo } from './ui/icons';
 import { type RevealApi, RevealPage } from './ui/reveal';
 import { imageFromTransfer } from './ui/util';
 import { Walkthrough, introSeen } from './ui/walkthrough';
-import { applyTheme, effectiveTheme, saveTheme, type Theme } from './theme';
 import { takeSharedImage } from './share';
 
 type Tab = 'hide' | 'reveal' | 'mark' | 'how';
 const TABS: Tab[] = ['hide', 'reveal', 'mark', 'how'];
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
+/** The command echoed in each page's prompt line (decorative). */
+const CMD: Record<Tab, string> = {
+  hide: 'hide',
+  reveal: 'reveal',
+  mark: 'mark',
+  how: 'man stegovault',
+};
 
 const tabFromHash = (): Tab => {
   const h = location.hash.replace(/^#\/?/, '');
@@ -21,7 +27,6 @@ const tabFromHash = (): Tab => {
 };
 
 export function App() {
-  const [theme, setTheme] = useState<Theme>(effectiveTheme);
   const [tab, setTab] = useState<Tab>(tabFromHash);
   const [intro, setIntro] = useState(false);
   const [stub, setStub] = useState(false);
@@ -79,13 +84,6 @@ export function App() {
     setTab(next);
   };
 
-  const toggleTheme = () => {
-    const next: Theme = theme === 'dark' ? 'light' : 'dark';
-    setTheme(next);
-    saveTheme(next);
-    applyTheme(next);
-  };
-
   const titles: Record<Tab, string> = {
     hide: t('hide.title'),
     reveal: t('reveal.title'),
@@ -122,12 +120,16 @@ export function App() {
             }}
             aria-label={`${t('app.name')} — ${t('nav.hide')}`}
           >
-            <Logo size={44} />
+            <Logo size={36} />
             <span class="brand-text">
               <span class="brand-name">{t('app.name')}</span>
               <span class="brand-tag">{t('app.tagline')}</span>
             </span>
           </a>
+          <p class="status mono" aria-label={t('status.label')}>
+            <span class="status-dot" aria-hidden="true" />
+            {t('status.local')}
+          </p>
           <nav class="tabs" aria-label={t('nav.label')}>
             {TABS.map((k) => (
               <a
@@ -140,28 +142,25 @@ export function App() {
                   go(k);
                 }}
               >
+                <span class="tab-prefix" aria-hidden="true">
+                  ./
+                </span>
                 {t(`nav.${k}`)}
               </a>
             ))}
           </nav>
-          <div class="tools">
-            <button
-              type="button"
-              class="icon-btn"
-              onClick={toggleTheme}
-              aria-label={theme === 'dark' ? t('theme.toLight') : t('theme.toDark')}
-              title={theme === 'dark' ? t('theme.toLight') : t('theme.toDark')}
-              data-testid="theme-toggle"
-            >
-              <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
-            </button>
-          </div>
         </header>
 
         <main id="main" ref={mainRef} tabIndex={-1}>
           <div class="page-head">
+            <p class="prompt mono" aria-hidden="true">
+              <span class="prompt-path">~/stegovault</span>
+              <span class="prompt-sign">$</span> {CMD[tab]}
+              <span class="caret" />
+            </p>
             <h1 class="page-title">{titles[tab]}</h1>
             {tab === 'hide' && <p class="lede">{t('app.lede')}</p>}
+            {tab === 'reveal' && <p class="lede">{t('reveal.lede')}</p>}
             {tab === 'mark' && <p class="lede">{t('mark.lede')}</p>}
             {sharedErr && (
               <p class="error-line" role="alert">
@@ -170,24 +169,37 @@ export function App() {
               </p>
             )}
           </div>
-          <div hidden={tab !== 'hide'}>
-            <HidePage register={(a) => (hideApi.current = a)} />
-          </div>
-          <div hidden={tab !== 'reveal'}>
-            <RevealPage
-              register={(a) => (revealApi.current = a)}
-              shared={shared}
-              onUseAsCover={(f, n) => {
-                go('hide');
-                hideApi.current?.load(f, n);
-              }}
-            />
-          </div>
-          <div hidden={tab !== 'mark'}>
-            <MarkPage register={(a) => (markApi.current = a)} />
-          </div>
-          <div hidden={tab !== 'how'}>
-            <HowPage />
+          <div class="term">
+            <div class="term-bar" aria-hidden="true">
+              <span class="term-dots">
+                <span />
+                <span />
+                <span />
+              </span>
+              <span class="term-title">stegovault: {CMD[tab]}</span>
+              <span class="term-meta">{t('term.meta')}</span>
+            </div>
+            <div class="term-body">
+              <div hidden={tab !== 'hide'}>
+                <HidePage register={(a) => (hideApi.current = a)} />
+              </div>
+              <div hidden={tab !== 'reveal'}>
+                <RevealPage
+                  register={(a) => (revealApi.current = a)}
+                  shared={shared}
+                  onUseAsCover={(f, n) => {
+                    go('hide');
+                    hideApi.current?.load(f, n);
+                  }}
+                />
+              </div>
+              <div hidden={tab !== 'mark'}>
+                <MarkPage register={(a) => (markApi.current = a)} />
+              </div>
+              <div hidden={tab !== 'how'}>
+                <HowPage />
+              </div>
+            </div>
           </div>
         </main>
 

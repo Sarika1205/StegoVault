@@ -121,16 +121,6 @@ test('keyboard only: the whole hide flow without a mouse', async ({ page }) => {
   await tabTo(page, '[data-testid="download"]');
 });
 
-test('dark mode toggle', async ({ page }) => {
-  const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  const light = await bg();
-  await page.getByTestId('theme-toggle').click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  expect(await bg()).not.toBe(light);
-  await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-});
-
 test('paste an image from the clipboard anywhere', async ({ page }) => {
   const b64 = readFileSync(new URL('../public/samples/field-sample.png', import.meta.url)).toString(
     'base64',
@@ -157,8 +147,6 @@ test('accessibility: no axe violations (WCAG 2 A/AA)', async ({ page }) => {
   await fillHide(page);
   await page.getByTestId('hide-btn').click();
   await expect(page.getByTestId('detect-table')).toBeVisible();
-  await check();
-  await page.getByTestId('theme-toggle').click();
   await check();
   await page.getByRole('link', { name: 'Reveal' }).click();
   await check();

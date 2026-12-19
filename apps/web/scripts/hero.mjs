@@ -87,7 +87,7 @@ const browser = await chromium.launch({
 const ctx = await browser.newContext({
   viewport: { width: 1200, height: 720 },
   deviceScaleFactor: 0.75,
-  colorScheme: 'light',
+  colorScheme: 'dark',
 });
 await ctx.addInitScript(() => {
   localStorage.setItem('sv.intro.v1', 'done');
