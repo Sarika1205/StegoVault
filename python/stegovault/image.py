@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import os
+import warnings
 from typing import BinaryIO
 
 import numpy as np
@@ -38,8 +39,11 @@ def _open(source: Source) -> Image.Image:
         if os.path.getsize(source) > MAX_FILE_BYTES:
             raise StegoError("IMAGE_TOO_LARGE")
     try:
-        return Image.open(source, formats=ACCEPTED_FORMATS)
-    except Image.DecompressionBombError:
+        with warnings.catch_warnings():
+            # Over MAX_IMAGE_PIXELS Pillow only warns; we treat it as a hard error.
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            return Image.open(source, formats=ACCEPTED_FORMATS)
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
         raise StegoError("IMAGE_TOO_LARGE") from None
     except (OSError, ValueError, SyntaxError):
         raise StegoError("UNSUPPORTED_FORMAT") from None

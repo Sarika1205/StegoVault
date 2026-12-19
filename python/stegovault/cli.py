@@ -25,8 +25,8 @@ from .image import load_rgba, save_png
 from .payload import Payload, safe_filename
 from .stealth import capacity, embed, extract
 
-ENV_PASSWORD = "STEGOVAULT_PASSWORD"
-ENV_DECOY_PASSWORD = "STEGOVAULT_DECOY_PASSWORD"
+ENV_PASSWORD = "STEGOVAULT_PASSWORD"  # noqa: S105 (env var name)
+ENV_DECOY_PASSWORD = "STEGOVAULT_DECOY_PASSWORD"  # noqa: S105
 MIN_PASSWORD_CHARS = 8
 _COMMON = {
     "password", "password1", "12345678", "123456789", "1234567890", "qwertyuiop",
@@ -200,12 +200,13 @@ def cmd_capacity(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="stegovault",
+        allow_abbrev=False,
         description="Hide an encrypted message in an image (StegoVault format v2).",
     )
     p.add_argument("--version", action="version", version=f"stegovault {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
-    h = sub.add_parser("hide", help="hide a message or file in an image")
+    h = sub.add_parser("hide", allow_abbrev=False, help="hide a message or file in an image")
     h.add_argument("cover", help="cover image (PNG, BMP, WebP, JPEG, ...)")
     h.add_argument("-o", "--output", required=True, help="output PNG path")
     src = h.add_mutually_exclusive_group(required=True)
@@ -223,14 +224,18 @@ def build_parser() -> argparse.ArgumentParser:
     h.add_argument("--force", action="store_true", help="overwrite the output file")
     h.set_defaults(func=cmd_hide)
 
-    r = sub.add_parser("reveal", help="reveal the message hidden under a password")
+    r = sub.add_parser(
+        "reveal", allow_abbrev=False, help="reveal the message hidden under a password"
+    )
     r.add_argument("image")
     r.add_argument("--out", help="write the message/file here (file or directory)")
     r.add_argument("--password-stdin", action="store_true", help="read password from stdin")
     r.add_argument("--force", action="store_true", help="overwrite an existing file")
     r.set_defaults(func=cmd_reveal)
 
-    c = sub.add_parser("capacity", help="maximum payload bytes per message for an image")
+    c = sub.add_parser(
+        "capacity", allow_abbrev=False, help="maximum payload bytes per message for an image"
+    )
     c.add_argument("image", nargs="?")
     c.add_argument("--size", help="WxH instead of an image")
     c.set_defaults(func=cmd_capacity)

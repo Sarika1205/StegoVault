@@ -63,6 +63,12 @@ def det_bytes(label: str, n: int) -> bytes:
     return out[:n]
 
 
+def check(cond: object, what: object = "self-check failed") -> None:
+    """Generator self-checks (not ``assert``: they must survive ``python -O``)."""
+    if not cond:
+        raise RuntimeError(f"gen_vectors: {what}")
+
+
 def sha256(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
@@ -203,7 +209,7 @@ def make_vector(
     stego = res.image
     png = encode_png(stego)
     (out_dir / f"{name}.png").write_bytes(png)
-    assert np.array_equal(load_rgba(png), stego)
+    check(np.array_equal(load_rgba(png), stego))
 
     by_lane = {tr["lane"]: tr for tr in trace["lanes"]}
     msgs = []
@@ -212,7 +218,7 @@ def make_vector(
         tr = by_lane[spec.lane]
         if spec.role == "chaff":
             # Only the discarded chaff key opens the chaff lane.
-            assert extract_with_master(stego, chaff_master) == spec.payload
+            check(extract_with_master(stego, chaff_master) == spec.payload)
             chaff = {
                 "lane": spec.lane,
                 "master": chaff_master.hex(),
@@ -221,8 +227,8 @@ def make_vector(
             }
             continue
         pw, p = (password, payload) if spec.role == "real" else decoy
-        assert extract(stego, pw) == p, (name, spec.role)
-        assert extract_raw(stego, pw) == spec.payload
+        check(extract(stego, pw) == p, (name, spec.role))
+        check(extract_raw(stego, pw) == spec.payload)
         msgs.append(
             {
                 "role": spec.role,
@@ -276,9 +282,9 @@ def _expect_no_message(img: np.ndarray, pw: str, label: str) -> None:
     try:
         extract(img, pw)
     except StegoError as e:
-        assert e.code == "NO_MESSAGE", label
+        check(e.code == "NO_MESSAGE", label)
         return
-    raise AssertionError(f"{label}: decoded unexpectedly")
+    raise RuntimeError(f"gen_vectors: {label}: decoded unexpectedly")
 
 
 def build(out_dir: Path) -> dict:
@@ -295,7 +301,7 @@ def build(out_dir: Path) -> dict:
     vectors.append(va)
 
     pb = Payload.from_text((f"{TAMIL} \U0001f5dd\ufe0f\U0001f441 — the ink is dry. ") * 4)
-    assert encode_payload(pb, "auto")[1] & 1, "vector b must be compressed"
+    check(encode_payload(pb, "auto")[1] & 1, "vector b must be compressed")
     vb, _, _ = make_vector(
         "b-text-unicode-odd",
         "97x61 (odd sizes), Tamil + emoji text, deflate-raw compressed, real in lane 2",
@@ -305,7 +311,7 @@ def build(out_dir: Path) -> dict:
 
     blob = b"".join(hashlib.sha256(bytes([i])).digest()[:8] for i in range(40)) + b"\x00" * 300
     pc = Payload.from_file("field-notes.bin", "application/octet-stream", blob)
-    assert encode_payload(pc, "auto")[1] & 1
+    check(encode_payload(pc, "auto")[1] & 1)
     vc, _, _ = make_vector(
         "c-file-compressed",
         "128x128, file payload (name, mime, binary), compressed, real in lane 1",
@@ -326,7 +332,7 @@ def build(out_dir: Path) -> dict:
     cap = capacity_bytes(2, 64, 64)
     text = "".join(chr(0x21 + (i * 7) % 94) for i in range(cap - 10))
     pe = Payload.from_text(text)
-    assert len(encode_payload(pe, "never")) == cap
+    check(len(encode_payload(pe, "never")) == cap)
     ve, _, _ = make_vector(
         "e-full-capacity",
         f"64x64, unpadded payload of exactly capacity = {cap} bytes, real in lane 2",
@@ -405,7 +411,7 @@ def build(out_dir: Path) -> dict:
 
     for v in vectors:
         for m in v["messages"]:
-            assert payload_json(decode_payload(bytes.fromhex(m["payload_plain"]))) == m["payload"]
+            check(payload_json(decode_payload(bytes.fromhex(m["payload_plain"]))) == m["payload"])
 
     return {
         "spec": SPEC,

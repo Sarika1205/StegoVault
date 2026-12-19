@@ -42,8 +42,9 @@ def _ids(items):
 
 def _lane_specs(vec) -> list[LaneSpec]:
     specs = [
-        LaneSpec(m["lane"], bytes.fromhex(m["payload_plain"]), password=m["password"],
-                 role=m["role"])  # fmt: skip
+        LaneSpec(
+            m["lane"], bytes.fromhex(m["payload_plain"]), password=m["password"], role=m["role"]
+        )  # fmt: skip
         for m in vec["messages"]
     ]
     if vec["chaff"]:

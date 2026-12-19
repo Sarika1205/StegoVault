@@ -16,7 +16,7 @@ KEY = bytes(range(32))
 
 def test_keystream_is_aes_ctr_of_zeros_with_zero_counter():
     # Independent construction: AES-256-ECB of the big-endian counter blocks.
-    ecb = Cipher(algorithms.AES(KEY), modes.ECB()).encryptor()
+    ecb = Cipher(algorithms.AES(KEY), modes.ECB()).encryptor()  # noqa: S305 (reference construction)
     expected = b"".join(ecb.update(i.to_bytes(16, "big")) for i in range(5))
     assert keystream(KEY, 80) == expected
     # offset_blocks continues the same stream

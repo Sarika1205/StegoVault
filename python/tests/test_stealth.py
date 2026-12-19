@@ -134,7 +134,9 @@ def test_wrong_password_and_plain_cover_fail_generically():
 
 def test_tampering_any_stream_bit_fails():
     cover = noise(48, 48, 8)
-    res = embed(cover, PW, Payload.from_text("tamper me"), compress="never", **_fixed(lane_for_real=1))
+    res = embed(
+        cover, PW, Payload.from_text("tamper me"), compress="never", **_fixed(lane_for_real=1)
+    )
     master = kdf.derive_master(PW, SALT)
     keys = kdf.lane_keys(master, 1)
     nbits = 256 + 8 * (256 + 16)

@@ -40,14 +40,4 @@ include = ["stegovault*"]
 testpaths = ["tests"]
 addopts = "-ra -p no:hypothesispytest"
 
-[tool.ruff]
-line-length = 100
-target-version = "py310"
-
-[tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
-ignore = ["S101", "S311"]
-
-[tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S603", "S607"]
-"tools/**" = ["S603", "S607"]
+# Ruff is configured in the repository-root ruff.toml (do not add [tool.ruff] here).

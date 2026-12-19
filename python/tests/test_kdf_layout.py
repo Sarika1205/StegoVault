@@ -131,7 +131,11 @@ def test_lane_zero_is_reserved():
 
 @pytest.mark.parametrize(
     ("w", "h", "code"),
-    [(15, 100, "IMAGE_TOO_SMALL"), (100, 15, "IMAGE_TOO_SMALL"), (10_000, 5_001, "IMAGE_TOO_LARGE")],
+    [
+        (15, 100, "IMAGE_TOO_SMALL"),
+        (100, 15, "IMAGE_TOO_SMALL"),
+        (10_000, 5_001, "IMAGE_TOO_LARGE"),
+    ],
 )
 def test_dimension_limits(w, h, code):
     with pytest.raises(StegoError) as e:

@@ -139,7 +139,10 @@ def pad_to(container: bytes, length: int) -> bytes:
 _BIDI_AND_INVISIBLE = re.compile(
     "[\u200b-\u200f\u202a-\u202e\u2060-\u2069\u061c\ufeff\ufff9-\ufffb]"
 )
-_WIN_RESERVED = re.compile(r"^(con|prn|aux|nul|com[0-9\u00b9\u00b2\u00b3]|lpt[0-9\u00b9\u00b2\u00b3]|conin\$|conout\$)(\..*)?$", re.IGNORECASE)
+_WIN_RESERVED = re.compile(
+    r"^(con|prn|aux|nul|com[0-9\u00b9\u00b2\u00b3]|lpt[0-9\u00b9\u00b2\u00b3]|conin\$|conout\$)(\..*)?$",
+    re.IGNORECASE,
+)
 _WIN_FORBIDDEN = set('<>:"/\\|?*')
 
 
@@ -156,7 +159,8 @@ def safe_filename(name: str | None, default: str = "revealed.bin") -> str:
     name = "".join(
         ch
         for ch in name
-        if ch not in _WIN_FORBIDDEN and unicodedata.category(ch) not in ("Cc", "Cf", "Cs", "Zl", "Zp")
+        if ch not in _WIN_FORBIDDEN
+        and unicodedata.category(ch) not in ("Cc", "Cf", "Cs", "Zl", "Zp")
     )
     name = name.strip(" .")
     if _WIN_RESERVED.match(name):

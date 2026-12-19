@@ -86,9 +86,7 @@ def payload_size(payload: Payload, compress: Compress = "auto") -> int:
     return len(encode_payload(payload, compress))
 
 
-def lsb_match(
-    flat: np.ndarray, offsets: np.ndarray, bits: np.ndarray, dbits: np.ndarray
-) -> None:
+def lsb_match(flat: np.ndarray, offsets: np.ndarray, bits: np.ndarray, dbits: np.ndarray) -> None:
     """Vectorised §6 write of ``bits[t]`` into ``flat[offsets[t]]``."""
     v = flat[offsets].astype(np.int16)
     need = (v & 1) != bits

@@ -48,7 +48,10 @@ def test_layout_text_uncompressed():
 def test_layout_file_uncompressed():
     raw = encode_payload(Payload.from_file("n.txt", "text/plain", b"abc"), "never")
     assert raw == (
-        b"\x02\x00\x00\x00\x00\x03\x00\x00\x00\x03" + b"\x00\x05n.txt" + b"\x00\x0atext/plain" + b"abc"
+        b"\x02\x00\x00\x00\x00\x03\x00\x00\x00\x03"
+        + b"\x00\x05n.txt"
+        + b"\x00\x0atext/plain"
+        + b"abc"
     )
 
 
@@ -95,7 +98,7 @@ def test_padding_vectors(vectors):
         ("  ...hidden. ", "hidden"),
         ("..", "revealed.bin"),
         ("", "revealed.bin"),
-        ("a:b*c?d|e<f>g\"h", "abcdefgh"),
+        ('a:b*c?d|e<f>g"h', "abcdefgh"),
         ("é" * 150, "é" * 100),
         ("Cafe\u0301.txt", "Caf\u00e9.txt"),
     ],
