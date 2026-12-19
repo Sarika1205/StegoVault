@@ -30,7 +30,7 @@ jobs:
       - run: npm ci
       - name: Build apps/web
         env:
-          # Sub-path the site is served from, e.g. /hide-text-in-image-steganography-lsb-xor/
+          # Sub-path the site is served from, e.g. /StegoVault/
           STEGOVAULT_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
         run: |
           export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"

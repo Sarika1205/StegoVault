@@ -1,7 +1,7 @@
 import { useI18n } from '../i18n';
 import { Icon } from './icons';
 
-const REPO = 'https://github.com/Sarika1205/hide-text-in-image-steganography-lsb-xor';
+const REPO = 'https://github.com/Sarika1205/StegoVault';
 
 const STEPS = [
   { n: 1, icon: 'key' },

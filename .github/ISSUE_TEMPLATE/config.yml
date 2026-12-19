@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability (privately)
-    url: https://github.com/Sarika1205/hide-text-in-image-steganography-lsb-xor/security/advisories/new
+    url: https://github.com/Sarika1205/StegoVault/security/advisories/new
     about: Please do not file security issues in public. See SECURITY.md.

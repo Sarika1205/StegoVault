@@ -56,5 +56,5 @@ Each GitHub release includes `SHA256SUMS.txt` and build-provenance attestations:
 
 ```sh
 sha256sum -c SHA256SUMS.txt
-gh attestation verify stegovault-extension-chrome-v2.0.0.zip --repo Sarika1205/hide-text-in-image-steganography-lsb-xor
+gh attestation verify stegovault-extension-chrome-v2.0.0.zip --repo Sarika1205/StegoVault
 ```

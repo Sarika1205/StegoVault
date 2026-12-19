@@ -54,9 +54,9 @@ Permissions
   explains this and offers two choices: grant access to that one site (you can revoke it any
   time), or save the image and drop the file in.
 
-Open source: https://github.com/Sarika1205/hide-text-in-image-steganography-lsb-xor
+Open source: https://github.com/Sarika1205/StegoVault
 The same files can be opened in the web app:
-https://sarika1205.github.io/hide-text-in-image-steganography-lsb-xor/
+https://sarika1205.github.io/StegoVault/
 
 ## Tamil short description
 

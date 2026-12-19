@@ -30,7 +30,7 @@ export function buildManifest(target, pkgVersion) {
     description: '__MSG_extDescription__',
     version: manifestVersion(pkgVersion),
     default_locale: 'en',
-    homepage_url: 'https://github.com/Sarika1205/hide-text-in-image-steganography-lsb-xor',
+    homepage_url: 'https://github.com/Sarika1205/StegoVault',
     icons: ICONS,
     action: {
       default_title: '__MSG_actionTitle__',
