@@ -87,5 +87,7 @@
   "decoyMessageLabel": "Decoy message",
   "decoyIncomplete": "Give the decoy both a password and a message, or leave both empty.",
   "decoyWeak": "Choose a stronger decoy password.",
-  "decoySamePw": "The decoy password must differ from the real one."
+  "decoySamePw": "The decoy password must differ from the real one.",
+  "statusLocal": "Local only",
+  "progressDone": "{pct}% done"
 }

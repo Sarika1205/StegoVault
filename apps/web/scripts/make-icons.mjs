@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* global process, console */
 /**
- * Renders the PWA icons from the mark (the same geometry as public/logo.svg)
+ * Renders the PWA icons from the mark (the same geometry as docs/brand/logo.svg)
  * with headless Chromium, so the PNGs match the SVG exactly.
  *
  *   node scripts/make-icons.mjs
@@ -17,33 +17,30 @@ const here = dirname(fileURLToPath(import.meta.url));
 const outDir = resolve(here, '../public/icons');
 mkdirSync(outDir, { recursive: true });
 
-const PAPER = '#F3EBDD';
-const INK = '#1B1A17';
-const SIGNAL = '#B3361C';
+const BG = '#07090A';
+const TEXT = '#D7E4DC';
+const ACCENT = '#3DFF8B';
 
-/** The mark on a 48 grid, scaled into `box` (fraction of the canvas) and centred. */
+/** The mark (docs/brand/logo.svg, 32 grid) scaled into `box` (fraction of the canvas) and centred. */
 function svg(size, { box, radius }) {
-  const s = (size * box) / 48;
-  const off = (size - 48 * s) / 2;
+  const s = (size * box) / 32;
+  const off = (size - 32 * s) / 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-  <defs><mask id="k"><rect width="48" height="48" fill="#fff"/>
-    <circle cx="24" cy="21.6" r="3.1" fill="#000"/><path d="M22.35 23.4h3.3l1.05 7.1h-5.4Z" fill="#000"/></mask></defs>
-  <rect width="${size}" height="${size}" rx="${radius * size}" fill="${PAPER}"/>
+  <rect width="${size}" height="${size}" rx="${radius * size}" fill="${BG}"/>
   <g transform="translate(${off} ${off}) scale(${s})">
-    <path d="M3.5 24C9.2 14.6 16.2 10.4 24 10.4S38.8 14.6 44.5 24C38.8 33.4 31.8 37.6 24 37.6S9.2 33.4 3.5 24Z" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
-    <path d="M8.6 17.2 5.9 14.4M39.4 17.2l2.7-2.8M24 10.4V6.6" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
-    <circle cx="24" cy="24" r="10.2" fill="${INK}" mask="url(#k)"/>
-    <circle cx="40.5" cy="35.5" r="1.9" fill="${SIGNAL}"/>
+    <rect x="3" y="3" width="26" height="26" rx="3" fill="none" stroke="${TEXT}" stroke-width="2.5"/>
+    <path d="M3 22l8-7 6 5 4-3 8 6" fill="none" stroke="${TEXT}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="20" y="8" width="5" height="5" fill="${ACCENT}"/>
   </g>
 </svg>`;
 }
 
 const jobs = [
-  ['icon-192.png', 192, { box: 0.82, radius: 0.18 }],
-  ['icon-512.png', 512, { box: 0.82, radius: 0.18 }],
+  ['icon-192.png', 192, { box: 0.72, radius: 0.18 }],
+  ['icon-512.png', 512, { box: 0.72, radius: 0.18 }],
   // maskable: full-bleed background, mark inside the 80% safe circle
-  ['maskable-192.png', 192, { box: 0.6, radius: 0 }],
-  ['maskable-512.png', 512, { box: 0.6, radius: 0 }],
+  ['maskable-192.png', 192, { box: 0.56, radius: 0 }],
+  ['maskable-512.png', 512, { box: 0.56, radius: 0 }],
   ['apple-touch-icon.png', 180, { box: 0.7, radius: 0 }],
 ];
 

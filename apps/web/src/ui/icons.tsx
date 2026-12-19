@@ -19,8 +19,6 @@ type IconName =
   | 'empty'
   | 'file'
   | 'mask'
-  | 'sun'
-  | 'moon'
   | 'image'
   | 'close'
   | 'arrow'
@@ -101,13 +99,6 @@ const PATHS: Record<IconName, JSX.Element> = {
       <path d="M6.5 11c.8-.6 1.8-.6 2.6 0M14.9 11c.8-.6 1.8-.6 2.6 0" />
     </>
   ),
-  sun: (
-    <>
-      <circle cx="12" cy="12" r="3.75" />
-      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />
-    </>
-  ),
-  moon: <path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10Z" />,
   image: (
     <>
       <rect x="3.5" y="4.5" width="17" height="15" rx="1" />
@@ -150,9 +141,8 @@ export function Icon({
 }
 
 /**
- * The mark: an almond-shaped aperture whose iris is cut through by a keyhole.
- * Drawn on a 48 grid. The keyhole is negative space (a mask), so the mark
- * works on any background.
+ * The mark (docs/brand/logo.svg): an image frame with a horizon line and one
+ * hidden pixel in signal green. Frame and line use currentColor.
  */
 export function Logo({ size = 40, title }: { size?: number; title?: string }) {
   return (
@@ -160,31 +150,29 @@ export function Logo({ size = 40, title }: { size?: number; title?: string }) {
       class="logo"
       width={size}
       height={size}
-      viewBox="0 0 48 48"
+      viewBox="0 0 32 32"
       focusable="false"
       {...(title ? { role: 'img', 'aria-label': title } : { 'aria-hidden': 'true' })}
     >
-      <defs>
-        <mask id="sv-keyhole">
-          <rect width="48" height="48" fill="#fff" />
-          <circle cx="24" cy="21.6" r="3.1" fill="#000" />
-          <path d="M22.35 23.4h3.3l1.05 7.1h-5.4Z" fill="#000" />
-        </mask>
-      </defs>
-      <path
-        d="M3.5 24C9.2 14.6 16.2 10.4 24 10.4S38.8 14.6 44.5 24C38.8 33.4 31.8 37.6 24 37.6S9.2 33.4 3.5 24Z"
+      <rect
+        x="3"
+        y="3"
+        width="26"
+        height="26"
+        rx="3"
         fill="none"
         stroke="currentColor"
-        stroke-width="2.6"
-        stroke-linejoin="round"
+        stroke-width="2.5"
       />
-      <circle cx="24" cy="24" r="10.2" fill="currentColor" mask="url(#sv-keyhole)" />
       <path
-        d="M8.6 17.2 5.9 14.4M39.4 17.2l2.7-2.8M24 10.4V6.6"
+        d="M3 22l8-7 6 5 4-3 8 6"
+        fill="none"
         stroke="currentColor"
-        stroke-width="2.2"
+        stroke-width="2.5"
+        stroke-linejoin="round"
         stroke-linecap="round"
       />
+      <rect class="logo-pixel" x="20" y="8" width="5" height="5" />
     </svg>
   );
 }

@@ -1,7 +1,8 @@
 /**
- * Draws the StegoVault mark (an eye-shaped aperture whose pupil is a keyhole) as SVG and
- * rasterises it to 16/32/48/128 px PNGs. Pure JS: analytic shapes, 8×8 supersampling,
- * PNG written with node:zlib. Output is deterministic and committed.
+ * Draws the StegoVault mark (docs/brand/logo.svg: an image frame with a horizon line and one
+ * hidden pixel in signal green) and rasterises it to 16/32/48/128 px PNGs. A dark fill sits
+ * inside the frame so the light strokes stay visible on light toolbars. Pure JS: analytic
+ * shapes, 8×8 supersampling, PNG written with node:zlib. Output is deterministic and committed.
  *
  *   node scripts/icons.mjs
  */
@@ -13,50 +14,71 @@ import { deflateSync } from 'node:zlib';
 const here = dirname(fileURLToPath(import.meta.url));
 const outDir = join(here, '..', 'public', 'icons');
 
-const INK = [27, 26, 23];
-const PAPER = [243, 235, 221];
-const ACCENT = [214, 64, 36];
+const BG = [7, 9, 10]; // #07090A
+const TEXT = [215, 228, 220]; // #D7E4DC
+const ACCENT = [61, 255, 139]; // #3DFF8B
 
-// Geometry on a 128-unit canvas.
-const R_CORNER = 26;
-const EYE = { x0: 14, x1: 114, cy: 64, r: 60 }; // two arcs of radius 60 through (14,64),(114,64)
-const EYE_OFF = Math.sqrt(EYE.r ** 2 - ((EYE.x1 - EYE.x0) / 2) ** 2); // centre offset from the chord
-const IRIS = { cx: 64, cy: 64, r: 23 };
-const KEY_HEAD = { cx: 64, cy: 58, r: 8.5 };
-const KEY_STEM = { y0: 62, y1: 79, top: 3.5, bottom: 7.5 }; // half-widths
+// Geometry on the logo's 32-unit canvas.
+const UNITS = 32;
+const STROKE = 2.5;
+const FRAME = { x: 3, y: 3, w: 26, h: 26, r: 3 };
+const HORIZON = [
+  [3, 22],
+  [11, 15],
+  [17, 20],
+  [21, 17],
+  [29, 23],
+];
+const PIXEL = { x: 20, y: 8, s: 5 };
 
-const inCircle = (x, y, cx, cy, r) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
-
-function inRoundRect(x, y) {
-  const r = R_CORNER;
-  const cx = Math.min(Math.max(x, r), 128 - r);
-  const cy = Math.min(Math.max(y, r), 128 - r);
-  return x >= 0 && x <= 128 && y >= 0 && y <= 128 && (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
+/** Inside the rounded rectangle [x0,x1]×[y0,y1] with corner radius r. */
+function inRoundRect(x, y, x0, y0, x1, y1, r) {
+  if (x < x0 || x > x1 || y < y0 || y > y1) return false;
+  const cx = Math.min(Math.max(x, x0 + r), x1 - r);
+  const cy = Math.min(Math.max(y, y0 + r), y1 - r);
+  return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
 }
-function inEye(x, y) {
-  return inCircle(x, y, 64, EYE.cy + EYE_OFF, EYE.r) && inCircle(x, y, 64, EYE.cy - EYE_OFF, EYE.r);
+function inFrame(x, y, grow) {
+  const { x: fx, y: fy, w, h, r } = FRAME;
+  return inRoundRect(
+    x,
+    y,
+    fx - grow,
+    fy - grow,
+    fx + w + grow,
+    fy + h + grow,
+    Math.max(0, r + grow),
+  );
 }
-function inKeyhole(x, y) {
-  if (inCircle(x, y, KEY_HEAD.cx, KEY_HEAD.cy, KEY_HEAD.r)) return true;
-  if (y < KEY_STEM.y0 || y > KEY_STEM.y1) return false;
-  const t = (y - KEY_STEM.y0) / (KEY_STEM.y1 - KEY_STEM.y0);
-  const half = KEY_STEM.top + t * (KEY_STEM.bottom - KEY_STEM.top);
-  return Math.abs(x - 64) <= half;
+/** Within half a stroke of the horizon polyline (round joins and caps). */
+function onHorizon(x, y) {
+  const hw = STROKE / 2;
+  for (let i = 1; i < HORIZON.length; i++) {
+    const [ax, ay] = HORIZON[i - 1];
+    const [bx, by] = HORIZON[i];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+    if ((x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2 <= hw * hw) return true;
+  }
+  return false;
 }
 
 /** Topmost colour at (x, y) in canvas units, or null for transparent. */
 function colourAt(x, y) {
-  if (!inRoundRect(x, y)) return null;
-  if (inKeyhole(x, y)) return INK;
-  if (inCircle(x, y, IRIS.cx, IRIS.cy, IRIS.r)) return ACCENT;
-  if (inEye(x, y)) return PAPER;
-  return INK;
+  const hw = STROKE / 2;
+  if (x >= PIXEL.x && x <= PIXEL.x + PIXEL.s && y >= PIXEL.y && y <= PIXEL.y + PIXEL.s)
+    return ACCENT;
+  if (onHorizon(x, y)) return TEXT;
+  if (inFrame(x, y, hw) && !inFrame(x, y, -hw)) return TEXT;
+  if (inFrame(x, y, 0)) return BG;
+  return null;
 }
 
 function rasterise(size) {
   const SS = 8;
   const px = new Uint8Array(size * size * 4);
-  const scale = 128 / size;
+  const scale = UNITS / size;
   for (let py = 0; py < size; py++) {
     for (let pxl = 0; pxl < size; pxl++) {
       let r = 0,
@@ -128,14 +150,11 @@ const hex = (c) =>
     .map((v) => v.toString(16).padStart(2, '0'))
     .join('')
     .toUpperCase();
-const f = (n) => Number(n.toFixed(3));
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${UNITS} ${UNITS}" width="128" height="128">
   <title>StegoVault</title>
-  <rect width="128" height="128" rx="${R_CORNER}" fill="${hex(INK)}"/>
-  <path d="M${EYE.x0} ${EYE.cy}A${EYE.r} ${EYE.r} 0 0 1 ${EYE.x1} ${EYE.cy}A${EYE.r} ${EYE.r} 0 0 1 ${EYE.x0} ${EYE.cy}Z" fill="${hex(PAPER)}"/>
-  <circle cx="${IRIS.cx}" cy="${IRIS.cy}" r="${IRIS.r}" fill="${hex(ACCENT)}"/>
-  <circle cx="${KEY_HEAD.cx}" cy="${KEY_HEAD.cy}" r="${KEY_HEAD.r}" fill="${hex(INK)}"/>
-  <path d="M${f(64 - KEY_STEM.top)} ${KEY_STEM.y0}H${f(64 + KEY_STEM.top)}L${f(64 + KEY_STEM.bottom)} ${KEY_STEM.y1}H${f(64 - KEY_STEM.bottom)}Z" fill="${hex(INK)}"/>
+  <rect x="${FRAME.x}" y="${FRAME.y}" width="${FRAME.w}" height="${FRAME.h}" rx="${FRAME.r}" fill="${hex(BG)}" stroke="${hex(TEXT)}" stroke-width="${STROKE}"/>
+  <path d="M${HORIZON.map((p) => p.join(' ')).join('L')}" fill="none" stroke="${hex(TEXT)}" stroke-width="${STROKE}" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="${PIXEL.x}" y="${PIXEL.y}" width="${PIXEL.s}" height="${PIXEL.s}" fill="${hex(ACCENT)}"/>
 </svg>
 `;
 

@@ -236,6 +236,7 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
         <Entry
           no={1}
           label={t('hide.entry.cover')}
+          hint={t('hide.hint.cover')}
           id="hide-cover"
           state={cover ? 'done' : 'active'}
           meta={<ImageMeta state={img.state} />}
@@ -257,6 +258,7 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
         <Entry
           no={2}
           label={t('hide.entry.message')}
+          hint={t('hide.hint.message')}
           id="hide-message"
           state={payload ? 'done' : 'idle'}
         >
@@ -385,6 +387,7 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
         <Entry
           no={3}
           label={t('hide.entry.key')}
+          hint={t('hide.hint.key')}
           id="hide-key"
           state={strength && !strength.blocked && pw === pw2 ? 'done' : 'idle'}
         >
@@ -476,6 +479,7 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
         <Entry
           no={4}
           label={t('hide.entry.seal')}
+          hint={t('hide.hint.seal')}
           id="hide-seal"
           state={phase.kind === 'done' ? 'done' : ready ? 'active' : 'idle'}
         >
@@ -533,7 +537,13 @@ export function HidePage(props: { register: (api: HideApi) => void }) {
         </Entry>
 
         {phase.kind === 'done' && (
-          <Entry no={5} label={t('hide.entry.result')} id="hide-result" state="done">
+          <Entry
+            no={5}
+            label={t('hide.entry.result')}
+            hint={t('hide.hint.result')}
+            id="hide-result"
+            state="done"
+          >
             <h3 class="result-title" tabIndex={-1} ref={resultHead}>
               {t('result.title')}
             </h3>

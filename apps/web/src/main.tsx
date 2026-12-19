@@ -1,10 +1,8 @@
 import { render } from 'preact';
 import { App } from './app';
-import { applyTheme } from './theme';
 import './styles/fonts.css';
 import './styles/main.css';
 
-applyTheme();
 const root = document.getElementById('app');
 if (root) {
   root.textContent = '';

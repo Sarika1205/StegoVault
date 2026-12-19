@@ -8,7 +8,7 @@
 - Python: use `.venv/Scripts/python` (Python 3.15). `hypothesis` is blocked locally (native DLL); use
   plain pytest + seeded random fuzz loops.
 - No secrets, no telemetry, no remote origins at runtime. No `eval`/`new Function`.
-- Design rules: field-notebook / dead-drop aesthetic; no purple/blue gradients, glassmorphism,
+- Design rules: dark hacker-terminal theme per docs/brand/BRAND.md, plain-English copy, English only; no purple/blue gradients, glassmorphism,
   emoji icons, generic card grids, stock illustrations, lorem ipsum, or hype copy.
 - Small, meaningful commits. Never force-push. Commit trailer:
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`

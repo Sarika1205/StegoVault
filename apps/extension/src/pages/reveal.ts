@@ -10,6 +10,7 @@ import {
   wirePasswordToggle,
 } from './common';
 import { $, h, icon } from './dom';
+import { scrambleInto } from './scramble';
 
 initPage();
 
@@ -44,15 +45,17 @@ function showPayload(p: Payload): void {
         copy.replaceChildren(icon('copy'), t('copied'));
       });
     });
+    const pre = h('pre', { class: 'found-text', id: 'found-text', tabindex: '0' });
     result.replaceChildren(
       h(
         'div',
         { class: 'found' },
         h('h2', {}, t('revealText')),
-        h('pre', { class: 'found-text', id: 'found-text', tabindex: '0' }, p.text),
+        pre,
         h('div', { class: 'row' }, copy),
       ),
     );
+    scrambleInto(pre, p.text, result);
     return;
   }
   const name = p.name; // already passed through the core's safeFileName in the worker
@@ -87,10 +90,12 @@ form.addEventListener('submit', (ev) => {
   engine
     .call({ op: 'reveal', password: pw }, (f) => progress(f))
     .then((payload) => {
+      result.setAttribute('aria-busy', 'false');
       password.value = '';
       showPayload(payload);
     })
     .catch((e: unknown) => {
+      result.setAttribute('aria-busy', 'false');
       const code = codeOf(e);
       if (code === 'NO_MESSAGE') {
         result.replaceChildren(

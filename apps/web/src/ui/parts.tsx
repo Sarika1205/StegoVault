@@ -4,10 +4,11 @@ import type { PasswordStrength, ProgressStage } from '../engine/types';
 import { useI18n } from '../i18n';
 import { Icon } from './icons';
 
-/** A numbered notebook entry: number and stamp in the margin, body on the page. */
+/** A numbered step of a tool: [01] label, state tag, a one-line hint, then the body. */
 export function Entry(props: {
   no: number;
   label: string;
+  hint?: string;
   id?: string;
   meta?: ComponentChildren;
   children: ComponentChildren;
@@ -15,20 +16,37 @@ export function Entry(props: {
 }) {
   const { t, num } = useI18n();
   const headId = `${props.id ?? `entry-${props.no}`}-h`;
+  const state = props.state ?? 'idle';
   return (
-    <section class={`entry entry--${props.state ?? 'idle'}`} id={props.id} aria-labelledby={headId}>
-      <header class="entry-margin">
-        <span class="entry-no" aria-hidden="true">
-          {num(props.no).padStart(2, '0')}
+    <section class={`entry entry--${state}`} id={props.id} aria-labelledby={headId}>
+      <header class="entry-head">
+        <span class="entry-no mono" aria-hidden="true">
+          [{num(props.no).padStart(2, '0')}]
         </span>
         <h3 class="stamp" id={headId}>
-          <span class="visually-hidden">{t('entry.no', { n: props.no })} — </span>
+          <span class="visually-hidden">{t('entry.no', { n: props.no })}: </span>
           {props.label}
         </h3>
-        {props.meta && <div class="entry-meta">{props.meta}</div>}
+        <span class="entry-state mono" aria-hidden="true">
+          {t(`entry.state.${state}`)}
+        </span>
       </header>
+      {props.hint && <p class="entry-hint">{props.hint}</p>}
+      {props.meta && <div class="entry-meta">{props.meta}</div>}
       <div class="entry-body">{props.children}</div>
     </section>
+  );
+}
+
+/** A bar drawn with block characters, for the monospace HUD. Decorative: pair it with text. */
+export function Blocks({ fraction, cells = 20 }: { fraction: number; cells?: number }) {
+  const f = Math.max(0, Math.min(1, fraction));
+  const on = f > 0 ? Math.max(1, Math.round(f * cells)) : 0;
+  return (
+    <span class="blocks mono" aria-hidden="true">
+      <span class="blocks-on">{'\u2588'.repeat(Math.min(on, cells))}</span>
+      <span class="blocks-off">{'\u2591'.repeat(Math.max(0, cells - on))}</span>
+    </span>
   );
 }
 
@@ -155,7 +173,7 @@ const STAGE_KEY: Record<
   decode: 'stage.decode',
 };
 
-/** Staged progress: a row of stages, the current one with a bar. */
+/** Staged progress printed as log lines: "[kdf] Deriving key… ok". */
 export function StageProgress(props: {
   stages: ProgressStage[];
   current: ProgressStage | null;
@@ -168,15 +186,21 @@ export function StageProgress(props: {
     : 0;
   return (
     <div class="stages">
-      <ol class="stage-list">
+      <ol class="log">
         {props.stages.map((s, i) => (
           <li
-            class={`stage ${i < idx ? 'done' : i === idx ? 'now' : 'todo'}`}
+            class={`log-line ${i < idx ? 'done' : i === idx ? 'now' : 'todo'}`}
             key={s}
             aria-current={i === idx ? 'step' : undefined}
           >
-            <Icon name={i < idx ? 'check' : 'empty'} size={16} />
-            <span>{t(STAGE_KEY[s])}</span>
+            <span class="log-tag" aria-hidden="true">
+              [{s}]
+            </span>{' '}
+            <span>{t(STAGE_KEY[s])}…</span>{' '}
+            <span class="log-end">
+              {i < idx ? t('stage.ok') : i === idx ? pct(props.fraction, 0) : t('stage.waiting')}
+            </span>
+            {i === idx && <span class="caret" aria-hidden="true" />}
           </li>
         ))}
       </ol>

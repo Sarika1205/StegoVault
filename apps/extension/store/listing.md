@@ -58,6 +58,3 @@ Open source: https://github.com/Sarika1205/StegoVault
 The same files can be opened in the web app:
 https://sarika1205.github.io/StegoVault/
 
-## Tamil short description
-
-ஒரு படத்திற்குள் குறியாக்கப்பட்ட செய்தியை மறைக்கவும், அல்லது வெளிப்படுத்தவும். எந்தப் படத்தின் மீதும் வலது-கிளிக் செய்யவும். முழுவதும் உங்கள் சாதனத்திலேயே இயங்குகிறது.

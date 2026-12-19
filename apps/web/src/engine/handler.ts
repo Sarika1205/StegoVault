@@ -82,6 +82,35 @@ async function browserDecode(bytes: Uint8Array, mime: string): Promise<RgbaImage
   return { width, height, data: id.data };
 }
 
+/**
+ * Changed-pixel map in the app's palette: unchanged pixels are a faint dark
+ * ghost of the cover, changed ones glow signal green (#3DFF8B), brighter the
+ * larger the change after amplification.
+ */
+export function signalHeatmap(a: RgbaImage, b: RgbaImage, amplify = 255): RgbaImage {
+  const out = new Uint8ClampedArray(a.data.length);
+  for (let i = 0; i < a.data.length; i += 4) {
+    let d = 0;
+    for (let c = 0; c < 3; c++)
+      d = Math.max(d, Math.abs((a.data[i + c] ?? 0) - (b.data[i + c] ?? 0)));
+    if (d === 0) {
+      const lum =
+        ((a.data[i] ?? 0) * 0.299 + (a.data[i + 1] ?? 0) * 0.587 + (a.data[i + 2] ?? 0) * 0.114) /
+        255;
+      out[i] = 7 + lum * 30;
+      out[i + 1] = 9 + lum * 38;
+      out[i + 2] = 10 + lum * 33;
+    } else {
+      const t = 0.55 + 0.45 * Math.min(1, (d * amplify) / 255);
+      out[i] = 0x3d * t;
+      out[i + 1] = 0xff * t;
+      out[i + 2] = 0x8b * t;
+    }
+    out[i + 3] = 255;
+  }
+  return { width: a.width, height: a.height, data: out };
+}
+
 async function toBitmap(img: RgbaImage): Promise<ImageBitmap | null> {
   if (typeof createImageBitmap === 'undefined' || typeof ImageData === 'undefined') return null;
   const data = new ImageData(img.data as Uint8ClampedArray<ArrayBuffer>, img.width, img.height);
@@ -281,7 +310,8 @@ export function createHandler(
         )
           changed++;
       }
-      const map = core.diffHeatmap(a, b, amplify);
+      if (a.width !== b.width || a.height !== b.height) core.diffHeatmap(a, b, amplify); // throws BAD_INPUT
+      const map = signalHeatmap(a, b, amplify);
       const preview = await toBitmap(map);
       return [{ preview, changed }, preview ? [preview] : []];
     },
