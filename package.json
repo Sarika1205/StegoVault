@@ -1,0 +1,35 @@
+{
+  "name": "stegovault",
+  "private": true,
+  "version": "2.0.0-dev",
+  "description": "Hide it in plain sight. Client-side, authenticated steganography for images.",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "tsc -b packages/core apps/web apps/extension",
+    "test": "npm run test --workspaces --if-present",
+    "test:interop": "npm run test:interop -w @stegovault/core",
+    "build": "npm run build --workspaces --if-present",
+    "e2e": "npm run e2e --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "eslint": "^10.17.0",
+    "jpeg-js": "^0.4.4",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

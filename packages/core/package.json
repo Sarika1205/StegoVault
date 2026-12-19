@@ -1,0 +1,21 @@
+{
+  "name": "@stegovault/core",
+  "version": "2.0.0-dev",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:interop": "vitest run test/interop",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.5.1",
+    "fast-png": "^8.0.0",
+    "fflate": "^0.8.4"
+  }
+}
