@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>StegoVault</title>
+  <rect width="128" height="128" rx="26" fill="#1B1A17"/>
+  <path d="M14 64A60 60 0 0 1 114 64A60 60 0 0 1 14 64Z" fill="#F3EBDD"/>
+  <circle cx="64" cy="64" r="23" fill="#D64024"/>
+  <circle cx="64" cy="58" r="8.5" fill="#1B1A17"/>
+  <path d="M60.5 62H67.5L71.5 79H56.5Z" fill="#1B1A17"/>
+</svg>
