@@ -6,7 +6,7 @@ import { defineConfig, devices } from '@playwright/test';
  * Locally, set PW_CHANNEL=msedge (or chrome) if the bundled Chromium is blocked.
  */
 const channel = process.env.PW_CHANNEL;
-const PORT = 4173;
+const PORT = Number(process.env.PW_PORT ?? 4173);
 
 export default defineConfig({
   testDir: './e2e',
