@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion -- hot loops index within checked bounds */
 /** Stealth format v2: embed / extract (FORMAT.md §5–§8). */
 import {
   bodyAad,
@@ -120,6 +121,23 @@ export function parseHeader(h: Uint8Array, lane: Lane, w: number, hgt: number): 
 }
 
 /**
+ * Below this many bits the slots are visited in order; above it they are first grouped by
+ * image region (a counting sort on slot >> REGION_SHIFT, in chunks of SORT_CHUNK bits), so
+ * the random accesses into the image become region-local sweeps. Results are identical:
+ * slots of one call are distinct, so the visiting order does not matter.
+ */
+const DIRECT_MAX = 1 << 16;
+const SORT_CHUNK = 1 << 21;
+const REGION_SHIFT = 14;
+
+/** Bucket boundaries for slots[c0 … c1): counts[b] = start of region b (length ≥ nb + 1). */
+function regionCounts(slots: Uint32Array, c0: number, c1: number, counts: Int32Array): void {
+  counts.fill(0);
+  for (let t = c0; t < c1; t++) counts[(slots[t]! >>> REGION_SHIFT) + 1]!++;
+  for (let r = 1; r < counts.length; r++) counts[r]! += counts[r - 1]!;
+}
+
+/**
  * LSB matching of `bits` (packed MSB-first, `count` bits) into `data` along `slots`;
  * direction bits from `dirs` (same indexing). Returns number of values changed.
  */
@@ -130,34 +148,83 @@ function writeBits(
   dirs: Uint8Array,
   count: number,
 ): number {
+  if (count <= DIRECT_MAX) {
+    let changed = 0;
+    for (let t = 0; t < count; t++) {
+      const sh = 7 - (t & 7);
+      changed += lsbMatch(
+        data,
+        slots[t]!,
+        (bits[t >>> 3]! >>> sh) & 1,
+        (dirs[t >>> 3]! >>> sh) & 1,
+      );
+    }
+    return changed;
+  }
+  // Records: slot << 2 | bit << 1 | dir (slots < 3 · 50 MP < 2^28).
+  const counts = new Int32Array((((data.length >>> 2) * 3) >>> REGION_SHIFT) + 2);
+  const rec = new Uint32Array(Math.min(count, SORT_CHUNK));
   let changed = 0;
-  for (let t = 0; t < count; t++) {
-    const shift = 7 - (t & 7);
-    const byteIx = t >>> 3;
-    const b = ((bits[byteIx] ?? 0) >>> shift) & 1;
-    const s = slots[t] ?? 0;
-    const q = (s / 3) | 0;
-    const off = 4 * q + (s - 3 * q);
-    const v = data[off] ?? 0;
-    if ((v & 1) === b) continue;
-    let nv: number;
-    if (v === 0) nv = 1;
-    else if (v === 255) nv = 254;
-    else nv = ((dirs[byteIx] ?? 0) >>> shift) & 1 ? v + 1 : v - 1;
-    data[off] = nv;
-    changed++;
+  for (let c0 = 0; c0 < count; c0 += SORT_CHUNK) {
+    const c1 = Math.min(count, c0 + SORT_CHUNK);
+    regionCounts(slots, c0, c1, counts);
+    for (let t = c0; t < c1; t++) {
+      const s = slots[t]!;
+      const sh = 7 - (t & 7);
+      const r = (s << 2) | (((bits[t >>> 3]! >>> sh) & 1) << 1) | ((dirs[t >>> 3]! >>> sh) & 1);
+      rec[counts[s >>> REGION_SHIFT]!++] = r;
+    }
+    const n = c1 - c0;
+    for (let k = 0; k < n; k++) {
+      const r = rec[k]!;
+      changed += lsbMatch(data, r >>> 2, (r >>> 1) & 1, r & 1);
+    }
   }
   return changed;
 }
 
+/** LSB-match one slot to bit `b` (`dir` 1 = +1, 0 = −1 unless clamped); returns 1 if changed. */
+function lsbMatch(data: Uint8ClampedArray, s: number, b: number, dir: number): number {
+  const q = (s / 3) | 0;
+  const off = 4 * q + (s - 3 * q);
+  const v = data[off]!;
+  // Branch-free on the (random) "already matches" test; the clamp cases are rare.
+  const diff = (v ^ b) & 1;
+  data[off] = v + diff * (v === 0 ? 1 : v === 255 ? -1 : 2 * dir - 1);
+  return diff;
+}
+
 /** Read the LSBs at `slots` into packed MSB-first bytes. */
 function readBits(data: Uint8ClampedArray | Uint8Array, slots: Uint32Array): Uint8Array {
-  const out = new Uint8Array(Math.ceil(slots.length / 8));
-  for (let t = 0; t < slots.length; t++) {
-    const s = slots[t] ?? 0;
-    const q = (s / 3) | 0;
-    const bit = (data[4 * q + (s - 3 * q)] ?? 0) & 1;
-    if (bit) out[t >>> 3] = (out[t >>> 3] ?? 0) | (0x80 >>> (t & 7));
+  const count = slots.length;
+  const out = new Uint8Array(Math.ceil(count / 8));
+  if (count <= DIRECT_MAX) {
+    for (let t = 0; t < count; t++) {
+      const s = slots[t]!;
+      const q = (s / 3) | 0;
+      if (data[4 * q + (s - 3 * q)]! & 1) out[t >>> 3]! |= 0x80 >>> (t & 7);
+    }
+    return out;
+  }
+  const counts = new Int32Array((((data.length >>> 2) * 3) >>> REGION_SHIFT) + 2);
+  const recS = new Uint32Array(Math.min(count, SORT_CHUNK));
+  const recT = new Uint32Array(recS.length);
+  for (let c0 = 0; c0 < count; c0 += SORT_CHUNK) {
+    const c1 = Math.min(count, c0 + SORT_CHUNK);
+    regionCounts(slots, c0, c1, counts);
+    for (let t = c0; t < c1; t++) {
+      const s = slots[t]!;
+      const k = counts[s >>> REGION_SHIFT]!++;
+      recS[k] = s;
+      recT[k] = t;
+    }
+    const n = c1 - c0;
+    for (let k = 0; k < n; k++) {
+      const s = recS[k]!;
+      const q = (s / 3) | 0;
+      const t = recT[k]!;
+      out[t >>> 3]! |= (data[4 * q + (s - 3 * q)]! & 1) << (7 - (t & 7));
+    }
   }
   return out;
 }

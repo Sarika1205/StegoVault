@@ -6,7 +6,8 @@ import { embed, embedRaw, extract, extractRaw, samePassword } from '../src/steal
 import { laneCapacity, publicSlots } from '../src/layout.js';
 import { encodePayload, padPayload } from '../src/payload.js';
 import type { Payload } from '../src/payload.js';
-import { gradCover } from './helpers.js';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { gradCover, hex, randomBytes, rng } from './helpers.js';
 
 const PW = 'violet-anchor-47-harbour';
 const SALT = Uint8Array.from({ length: 16 }, (_, i) => 0xa0 + i);
@@ -162,6 +163,29 @@ describe('stealth embed/extract', () => {
       }),
     ).rejects.toSatisfy((e: unknown) => e instanceof StegoError && e.code === 'TOO_LARGE');
   });
+
+  it('large embeds (sorted, chunked slot access) match a pinned image and roundtrip', async () => {
+    // 2.4 M bits per lane: dense PFY over several swap chunks, writes/reads over several
+    // sort chunks. The hash was produced by the original, unsorted implementation.
+    const r = rng(77);
+    const p1 = randomBytes(300_000, r);
+    const res = await embedRaw(
+      gradCover(1400, 1300),
+      [
+        { password: PW, lane: 1, payload: p1 },
+        { master: new Uint8Array(32).fill(5), lane: 2, payload: randomBytes(300_000, r) },
+      ],
+      SALT,
+    );
+    expect(res.changedSlots).toBe(2398685);
+    const d = res.image.data;
+    expect(hex(sha256(new Uint8Array(d.buffer, d.byteOffset, d.length)))).toBe(
+      '4f1cc0d0579880b8a7c588796f2acae5cc341d1321b93c33fe06ae4e6d2cbd8f',
+    );
+    const got = await extractRaw(res.image, PW);
+    expect(got.lane).toBe(1);
+    expect(hex(sha256(got.payload))).toBe(hex(sha256(p1)));
+  }, 300_000);
 
   it('is deterministic with fixed salt, lane and chaff', async () => {
     const cover = gradCover(48, 48);

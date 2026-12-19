@@ -7,7 +7,8 @@
  * The virtual array `a` starts as the identity. Only `a[j]` for j > i is ever read again, so
  * the emitted position needs no write-back. Two storage strategies give identical output:
  *  - sparse: typed-array hash table of displaced entries (memory ∝ draws), for small prefixes;
- *  - dense:  Uint32Array storing value + 1 (0 = identity), good for large prefixes.
+ *  - dense:  Uint32Array storing value XOR position (0 = identity; branch-free), good for
+ *            large prefixes.
  * The sparse map is promoted to dense once the number of draws exceeds N/8.
  */
 import type { KeystreamPrng } from './prng.js';
@@ -21,10 +22,14 @@ const TWO_32 = 4294967296;
 /** Dense swap steps processed per cache-blocked chunk, and log2 of the bucket span (entries). */
 const SWAP_CHUNK = 1 << 21;
 const BUCKET_SHIFT = 18;
+const FINE_SHIFT = 8;
+const FINE_MASK = (1 << (BUCKET_SHIFT - FINE_SHIFT)) - 1;
 /** Bits in SlotSet's pre-filter (a 1-hash Bloom filter on the low bits of the value). */
 const FILTER_BITS = 1 << 16;
 
 interface Scratch {
+  fine: Uint32Array;
+  fineCounts: Int32Array;
   sorted: Uint32Array;
   counts: Int32Array;
 }
@@ -243,7 +248,7 @@ export class PartialFisherYates {
   private promote(): void {
     const d = new Uint32Array(this.n);
     this.sparse?.forEach((k, v) => {
-      if (k >= this.i) d[k] = v + 1;
+      if (k >= this.i) d[k] = v ^ k;
     });
     this.dense = d;
     this.sparse = null;
@@ -340,26 +345,41 @@ export class PartialFisherYates {
     for (let k = 0; k < len; k++) {
       const i = i0 + k;
       const j = i + out[at + k]!;
-      const di = d[i]!;
-      const wv = di === 0 ? i + 1 : di;
+      const ai = d[i]! ^ i;
       if (j < iEnd) {
-        const dj = d[j]!;
-        out[at + k] = dj === 0 ? j : dj - 1;
-        d[j] = wv;
+        out[at + k] = d[j]! ^ j;
+        d[j] = ai ^ j;
       } else {
         const p = 3 * counts[j >>> BUCKET_SHIFT]!++;
         sorted[p] = j;
-        sorted[p + 1] = wv;
+        sorted[p + 1] = ai;
         sorted[p + 2] = at + k;
       }
     }
-    // Pass C: far steps, bucket by bucket (step order kept within each address).
-    const end = 3 * nf;
-    for (let p = 0; p < end; p += 3) {
-      const j = sorted[p]!;
-      const dj = d[j]!;
-      out[sorted[p + 2]!] = dj === 0 ? j : dj - 1;
-      d[j] = sorted[p + 1]!;
+    // Pass C: far steps, bucket by bucket. Each bucket is first counting-sorted (stable) by
+    // the next FINE_BITS address bits into `fine`, so d is swept in near-ascending order.
+    const fine = s.fine;
+    const fc = s.fineCounts;
+    let start = 0;
+    for (let bk = 0; bk < nb - 1; bk++) {
+      const stop = 3 * counts[bk]!;
+      if (stop === start) continue;
+      fc.fill(0);
+      for (let p = start; p < stop; p += 3) fc[((sorted[p]! >>> FINE_SHIFT) & FINE_MASK) + 1]!++;
+      for (let f = 1; f <= FINE_MASK + 1; f++) fc[f]! += fc[f - 1]!;
+      for (let p = start; p < stop; p += 3) {
+        const q = 3 * fc[(sorted[p]! >>> FINE_SHIFT) & FINE_MASK]!++;
+        fine[q] = sorted[p]!;
+        fine[q + 1] = sorted[p + 1]!;
+        fine[q + 2] = sorted[p + 2]!;
+      }
+      const end = stop - start;
+      for (let q = 0; q < end; q += 3) {
+        const j = fine[q]!;
+        out[fine[q + 2]!] = d[j]! ^ j;
+        d[j] = fine[q + 1]! ^ j;
+      }
+      start = stop;
     }
   }
 
@@ -368,6 +388,8 @@ export class PartialFisherYates {
     if (s === null || s.sorted.length < 3 * len) {
       const cap = Math.max(len, Math.min(SWAP_CHUNK, this.n));
       s = {
+        fine: new Uint32Array(3 * cap),
+        fineCounts: new Int32Array(FINE_MASK + 2),
         sorted: new Uint32Array(3 * cap),
         counts: new Int32Array((this.n >>> BUCKET_SHIFT) + 2),
       };
