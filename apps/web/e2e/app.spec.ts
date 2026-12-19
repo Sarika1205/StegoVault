@@ -131,12 +131,6 @@ test('dark mode toggle', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
-test('language switch to Tamil', async ({ page }) => {
-  await page.getByRole('button', { name: 'தமிழ்' }).click();
-  await expect(page.locator('html')).toHaveAttribute('lang', 'ta');
-  await expect(page.locator('h1')).toHaveText('ஒரு செய்தியை மறை');
-});
-
 test('paste an image from the clipboard anywhere', async ({ page }) => {
   const b64 = readFileSync(new URL('../public/samples/field-sample.png', import.meta.url)).toString(
     'base64',

@@ -58,9 +58,8 @@ mode, reveal and how-it-works, with zero violations.
 |---|---|---|
 | Headings and text | **Newsreader** (Production Type), variable, optical sizes | SIL OFL 1.1 — `public/fonts/OFL-Newsreader.txt` |
 | Numbers, labels, readings | **IBM Plex Mono** 400/500 | SIL OFL 1.1 — `public/fonts/OFL-IBMPlexMono.txt` |
-| Tamil | **Noto Serif Tamil** (Tamil subset) | SIL OFL 1.1 — `public/fonts/OFL-NotoSerifTamil.txt` |
 
-All woff2 files are self-hosted (latin / latin-ext / Tamil subsets from Google Fonts),
+All woff2 files are self-hosted (latin / latin-ext subsets from Google Fonts),
 so `font-src 'self'` holds. Italic is used for meaning (entry numerals, advice,
 asides), not for whole paragraphs. Tamil disables synthetic italics
 (`font-synthesis-style: none`) and drops uppercase/letter-spacing on labels.
@@ -103,16 +102,3 @@ not), not every keystroke; results and failures are `role=status/alert`.
   `sv.lang`, `sv.theme`.
 - Reveal failures show one sentence, "Nothing found for this password.", whatever
   the cause.
-
-## Tamil — phrases to have a native speaker check
-
-- `hide.entry.cover` "அட்டைப் படம்" for *cover image* (book-cover sense; a
-  steganography-specific term may read better).
-- `decoy.*` "போலி" for *decoy* (could be "ஏமாற்று" or "திசைதிருப்பும்").
-- `detect.chi` "கை-சதுரம்" for *chi-square*.
-- `how.3.body` "LSB பொருத்தல்" for *LSB matching*.
-- `risk.advice.high` "மறைபொருள் பகுப்பாய்வுக் கருவி" for *steganalysis tool*.
-- `hide.entry.seal` / `how.2.title` "முத்திரை" for *seal*.
-- `readings.live` "நேரலை" for *live*.
-- `stage.decode` "குறிவிலக்குகிறது" for *decoding*.
-- `detect.flagged` / `detect.clear` "சந்தேகம்" / "தெளிவு".

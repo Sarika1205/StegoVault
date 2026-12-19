@@ -27,7 +27,7 @@ async function session(
   await ctx.addInitScript(
     ([intro, lang]) => {
       if (!intro) localStorage.setItem('sv.intro.v1', 'done');
-      localStorage.setItem('sv.lang', lang);
+      
     },
     [intro, lang],
   );
@@ -86,7 +86,6 @@ await session('desktop-reveal', desktop, { tab: 'reveal' });
 await session('desktop-how', desktop, { tab: 'how' });
 await session('mark-light', desktop, { tab: 'mark' });
 await session('desktop-intro', desktop, { intro: true });
-await session('desktop-tamil', desktop, { lang: 'ta' });
 await session('mobile', { ...devices['Pixel 7'], deviceScaleFactor: 2 });
 await session('mobile-result', { ...devices['Pixel 7'], deviceScaleFactor: 2 }, { result: true });
 await browser.close();

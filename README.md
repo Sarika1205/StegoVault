@@ -38,7 +38,7 @@ the image at positions only the password can find, and does all of this locally.
   tag) that survives typical JPEG/WebP re-encoding and resizing, but is not secret.
 - **Steganalysis panel.** Run chi-square, RS analysis and LSB entropy on any image, and
   see a heatmap of what changed between cover and output.
-- No network requests at runtime, no telemetry, strict CSP. English and Tamil.
+- No network requests at runtime, no telemetry, strict CSP..
 
 ## Architecture
 

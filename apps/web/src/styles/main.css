@@ -22,10 +22,10 @@
   --shadow: rgb(27 26 23 / 0.18);
 
   --serif:
-    'Newsreader', 'Noto Serif Tamil', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia,
+    'Newsreader', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia,
     serif;
   --mono:
-    'IBM Plex Mono', ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, 'Noto Serif Tamil',
+    'IBM Plex Mono', ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas,
     monospace;
 
   --line: 1.75rem;

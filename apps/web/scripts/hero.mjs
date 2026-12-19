@@ -91,7 +91,6 @@ const ctx = await browser.newContext({
 });
 await ctx.addInitScript(() => {
   localStorage.setItem('sv.intro.v1', 'done');
-  localStorage.setItem('sv.lang', 'en');
 });
 const page = await ctx.newPage();
 await page.goto(URL_ + '#/hide');

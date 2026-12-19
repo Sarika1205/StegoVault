@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { engine } from './engine/client';
-import { I18nContext, LANGS, type Lang, initialLang, makeI18n, saveLang } from './i18n';
+import { I18nContext, makeI18n } from './i18n';
 import { type HideApi, HidePage } from './ui/hide';
 import { HowPage } from './ui/how';
 import { type MarkApi, MarkPage } from './ui/mark';
@@ -21,7 +21,6 @@ const tabFromHash = (): Tab => {
 };
 
 export function App() {
-  const [lang, setLangState] = useState<Lang>(initialLang);
   const [theme, setTheme] = useState<Theme>(effectiveTheme);
   const [tab, setTab] = useState<Tab>(tabFromHash);
   const [intro, setIntro] = useState(false);
@@ -33,17 +32,12 @@ export function App() {
   const markApi = useRef<MarkApi | null>(null);
   const mainRef = useRef<HTMLElement>(null);
 
-  const setLang = useCallback((l: Lang) => {
-    setLangState(l);
-    saveLang(l);
-  }, []);
-  const i18n = useMemo(() => makeI18n(lang, setLang), [lang, setLang]);
+  const i18n = useMemo(() => makeI18n(), []);
   const { t } = i18n;
 
   useEffect(() => {
-    document.documentElement.lang = lang;
     document.title = `${t('app.name')} — ${t('app.tagline')}`;
-  }, [lang]);
+  }, []);
 
   useEffect(() => {
     const e = engine();
@@ -151,22 +145,6 @@ export function App() {
             ))}
           </nav>
           <div class="tools">
-            <div class="lang" role="group" aria-label={t('lang.label')}>
-              {(Object.keys(LANGS) as Lang[]).map((l) => (
-                <button
-                  key={l}
-                  type="button"
-                  class="lang-btn"
-                  lang={l}
-                  aria-pressed={lang === l}
-                  aria-label={LANGS[l].label}
-                  title={LANGS[l].label}
-                  onClick={() => setLang(l)}
-                >
-                  {LANGS[l].native}
-                </button>
-              ))}
-            </div>
             <button
               type="button"
               class="icon-btn"
