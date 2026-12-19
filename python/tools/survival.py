@@ -32,12 +32,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
+from watermark_robustness import make_cover  # noqa: E402
+
 from stegovault import Payload, StegoError, embed, extract  # noqa: E402
 from stegovault.image import encode_png, load_rgba  # noqa: E402
 from stegovault.watermark import watermark_detect, watermark_embed  # noqa: E402
-from watermark_robustness import make_cover  # noqa: E402
 
-PASSWORD = "survival matrix walnut 7"
+PASSWORD = "survival matrix walnut 7"  # noqa: S105 - fixed test fixture, not a secret
 WM_KEY = "survival-key"
 WM_ID = bytes.fromhex("5356000102030405")  # 8 bytes
 
