@@ -28,7 +28,6 @@ if (process.platform === 'win32' && process.env.NAPI_RS_FORCE_WASI) process.chdi
 const requireFromVite = createRequire(createRequire(join(root, 'package.json')).resolve('vite'));
 const { rolldown } = await import(pathToFileURL(requireFromVite.resolve('rolldown')).href);
 
-const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const chromeDir = join(root, 'dist-chrome');
 const firefoxDir = join(root, 'dist-firefox');
 
@@ -90,7 +89,7 @@ for (const [dir, target] of [
   }
   writeFileSync(
     join(dir, 'manifest.json'),
-    JSON.stringify(buildManifest(target, pkg.version), null, 2) + '\n',
+    JSON.stringify(buildManifest(target), null, 2) + '\n',
   );
 }
 process.stdout.write(

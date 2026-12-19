@@ -1,6 +1,6 @@
 # Screenshots to capture (1280×800 or 640×400 PNG, Chrome Web Store)
 
-Capture with the real core wired in (no "Development build" banner), light mode unless noted.
+Capture with the real core wired in (no "Development build" banner).
 
 1. **Right-click menu** on an image on a neutral page (a public-domain landscape on a plain
    article page), showing both StegoVault entries.
@@ -11,10 +11,9 @@ Capture with the real core wired in (no "Development build" banner), light mode 
 4. **Reveal page, found**: the revealed message with the Copy button.
 5. **Reveal page, nothing found**: the generic "Nothing found for this password." state.
 6. **Site without CORS**: the two-choice explanation ("Allow access to …" / drop the file).
-7. **Dark mode**: hide page, filled in.
-8. **Tamil UI** (browser language set to தமிழ்): reveal page.
+7. **Hide page, working**: the log lines while the image is being written.
 
-Promo tile 440×280: the eye-and-keyhole mark (public/icons/icon.svg) on paper #F3EBDD with the
-wordmark "StegoVault" in the serif; no taglines with superlatives.
+Promo tile 440×280: the frame-and-hidden-pixel mark (public/icons/icon.svg) on #07090A with the
+wordmark "StegoVault" in JetBrains Mono; no taglines with superlatives.
 
 Store icon: public/icons/icon-128.png.

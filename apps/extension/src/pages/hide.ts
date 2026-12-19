@@ -267,6 +267,7 @@ async function submit(): Promise<void> {
       else fail(errorMessage(code));
     })
     .finally(() => {
+      result.setAttribute('aria-busy', 'false');
       button.disabled = false;
     });
 }

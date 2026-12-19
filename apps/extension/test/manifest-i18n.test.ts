@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain JS build helper, no type declarations
-import { buildManifest, manifestVersion } from '../scripts/manifest.mjs';
+import { VERSION, buildManifest, manifestVersion } from '../scripts/manifest.mjs';
 import en from '../src/i18n/en.json';
-import ta from '../src/i18n/ta.json';
 import enLocale from '../public/_locales/en/messages.json';
-import taLocale from '../public/_locales/ta/messages.json';
-import { pickLocale, setLocale, t } from '../src/i18n';
+import { t } from '../src/i18n';
 
 describe('manifest', () => {
   for (const target of ['chrome', 'firefox']) {
@@ -33,6 +31,11 @@ describe('manifest', () => {
     expect(ff.browser_specific_settings.gecko.id).toBe('stegovault@sarika1205.github.io');
   });
 
+  it('defaults to the 2.1.0 release version', () => {
+    expect(VERSION).toBe('2.1.0');
+    expect(buildManifest('chrome').version).toBe('2.1.0');
+  });
+
   it('strips pre-release suffixes from the version', () => {
     expect(manifestVersion('2.0.0-dev')).toBe('2.0.0');
     expect(() => manifestVersion('dev')).toThrow();
@@ -40,26 +43,15 @@ describe('manifest', () => {
 });
 
 describe('locales', () => {
-  it('_locales en and ta define the same manifest strings', () => {
-    expect(Object.keys(taLocale).sort()).toEqual(Object.keys(enLocale).sort());
+  it('ships English only', () => {
+    expect(Object.keys(enLocale)).toContain('extName');
+    expect(buildManifest('chrome', '2.1.0').default_locale).toBe('en');
   });
 
-  it('page dictionaries have the same keys and placeholders', () => {
-    expect(Object.keys(ta).sort()).toEqual(Object.keys(en).sort());
-    const ph = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
-    for (const k of Object.keys(en) as (keyof typeof en)[]) expect(ph(ta[k])).toEqual(ph(en[k]));
-  });
-
-  it('picks Tamil for ta* and English otherwise, and substitutes placeholders', () => {
-    expect(pickLocale('ta-IN')).toBe('ta');
-    expect(pickLocale('en-GB')).toBe('en');
-    expect(pickLocale(undefined)).toBe('en');
-    setLocale('en');
+  it('substitutes placeholders', () => {
     expect(t('srcAllow', { origin: 'https://a.example' })).toBe(
       'Allow access to https://a.example',
     );
-    setLocale('ta');
-    expect(t('srcAllow', { origin: 'https://a.example' })).toContain('https://a.example');
-    setLocale('en');
+    expect(Object.keys(en).length).toBeGreaterThan(0);
   });
 });

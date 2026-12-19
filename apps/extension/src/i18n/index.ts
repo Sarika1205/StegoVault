@@ -1,30 +1,10 @@
 import en from './en.json';
-import ta from './ta.json';
 
 export type MessageKey = keyof typeof en;
-type Dict = Record<MessageKey, string>;
 
-const DICTS: Record<string, Dict> = { en, ta: ta satisfies Dict };
-
-export function pickLocale(lang: string | undefined): 'en' | 'ta' {
-  return lang?.toLowerCase().startsWith('ta') ? 'ta' : 'en';
-}
-
-let current: Dict = en;
-let currentLocale: 'en' | 'ta' = 'en';
-
-export function setLocale(lang: string | undefined): 'en' | 'ta' {
-  currentLocale = pickLocale(lang);
-  current = DICTS[currentLocale] ?? en;
-  return currentLocale;
-}
-
-export function locale(): 'en' | 'ta' {
-  return currentLocale;
-}
-
+/** English only: every page string comes from en.json. */
 export function t(key: MessageKey, vars?: Record<string, string | number>): string {
-  const s = current[key] ?? en[key];
+  const s = en[key];
   if (!vars) return s;
   return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
