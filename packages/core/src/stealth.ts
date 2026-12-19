@@ -127,8 +127,8 @@ export function parseHeader(h: Uint8Array, lane: Lane, w: number, hgt: number): 
  * slots of one call are distinct, so the visiting order does not matter.
  */
 const DIRECT_MAX = 1 << 16;
-const SORT_CHUNK = 1 << 21;
-const REGION_SHIFT = 14;
+const SORT_CHUNK = 1 << 22;
+const REGION_SHIFT = 15;
 
 /** Bucket boundaries for slots[c0 … c1): counts[b] = start of region b (length ≥ nb + 1). */
 function regionCounts(slots: Uint32Array, c0: number, c1: number, counts: Int32Array): void {

@@ -331,13 +331,9 @@ export class PartialFisherYates {
     const iEnd = i0 + len;
     // Pass A: histogram of far positions by bucket.
     counts.fill(0);
-    let nf = 0;
     for (let k = 0; k < len; k++) {
       const j = i0 + k + out[at + k]!;
-      if (j >= iEnd) {
-        counts[(j >>> BUCKET_SHIFT) + 1]!++;
-        nf++;
-      }
+      if (j >= iEnd) counts[(j >>> BUCKET_SHIFT) + 1]!++;
     }
     const nb = counts.length;
     for (let b = 1; b < nb; b++) counts[b]! += counts[b - 1]!;
