@@ -1,4 +1,4 @@
-import { applyI18n, setLocale, t, type MessageKey } from '../i18n';
+import { applyI18n, t, type MessageKey } from '../i18n';
 import { getBrowser } from '../shared/browser';
 import {
   loadImageFromUrl,
@@ -17,9 +17,7 @@ import type { LoadedInfo, WorkerErrorCode } from '../worker/protocol';
 import { $, h, icon } from './dom';
 
 export function initPage(): void {
-  const b = getBrowser();
-  const lang = setLocale(b?.i18n.getUILanguage() ?? navigator.language);
-  document.documentElement.lang = lang;
+  document.documentElement.lang = 'en';
   applyI18n();
 }
 
