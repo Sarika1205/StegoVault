@@ -9,6 +9,7 @@ import type {
   FromWorker,
   HideOutput,
   ImageInfo,
+  MarkOutput,
   Payload,
   ProgressStage,
   Request,
@@ -85,6 +86,26 @@ async function toBitmap(img: RgbaImage): Promise<ImageBitmap | null> {
   if (typeof createImageBitmap === 'undefined' || typeof ImageData === 'undefined') return null;
   const data = new ImageData(img.data as Uint8ClampedArray<ArrayBuffer>, img.width, img.height);
   return createImageBitmap(data, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+}
+
+const toArrayBuffer = (u: Uint8Array): ArrayBuffer =>
+  (u.buffer.byteLength === u.byteLength ? u.buffer : u.slice().buffer) as ArrayBuffer;
+
+/** Lossy re-encode in the worker (OffscreenCanvas). Alpha is flattened by the encoder. */
+async function encodeJpeg(img: RgbaImage, quality: number): Promise<ArrayBuffer> {
+  if (typeof OffscreenCanvas === 'undefined' || typeof ImageData === 'undefined') {
+    throw new EngineError('INTERNAL');
+  }
+  const canvas = new OffscreenCanvas(img.width, img.height);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new EngineError('INTERNAL');
+  ctx.putImageData(
+    new ImageData(img.data as Uint8ClampedArray<ArrayBuffer>, img.width, img.height),
+    0,
+    0,
+  );
+  const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality });
+  return blob.arrayBuffer();
 }
 
 function codeOf(err: unknown): EngineErrorCode {
@@ -263,6 +284,41 @@ export function createHandler(
       const map = core.diffHeatmap(a, b, amplify);
       const preview = await toBitmap(map);
       return [{ preview, changed }, preview ? [preview] : []];
+    },
+
+    async markEmbed({ input }, id) {
+      const cover = getImage(input.imageId);
+      const res = await core.watermarkEmbed(cover, input.key, input.id, {
+        strength: input.strength,
+      });
+      if (cancelled.has(id)) throw ABORT();
+      const png = toArrayBuffer(core.encodePng(res.image));
+      const markedId = newId();
+      images.set(markedId, res.image);
+      const preview = await toBitmap(res.image);
+      const out: MarkOutput = {
+        markedId,
+        png,
+        preview,
+        psnr: res.psnr,
+        verified: res.verified,
+        width: res.image.width,
+        height: res.image.height,
+      };
+      return [out, preview ? [png, preview] : [png]];
+    },
+
+    async markDetect({ imageId, key }) {
+      const r = await core.watermarkDetect(getImage(imageId), key);
+      return [
+        { found: r.found, confidence: r.confidence, rho: r.rho, ...(r.id ? { id: r.id } : {}) },
+        [],
+      ];
+    },
+
+    async jpeg({ imageId, quality }) {
+      const buf = await encodeJpeg(getImage(imageId), quality);
+      return [buf, [buf]];
     },
 
     async release({ imageId }) {

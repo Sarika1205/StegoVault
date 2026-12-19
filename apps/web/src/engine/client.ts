@@ -15,6 +15,8 @@ import type {
   HideInput,
   HideOutput,
   ImageInfo,
+  MarkInput,
+  MarkOutput,
   PasswordStrength,
   Payload,
   ProgressStage,
@@ -22,6 +24,7 @@ import type {
   ResponseMap,
   AnalysisReport,
   ToWorker,
+  WatermarkDetection,
 } from './types';
 
 export class EngineError extends Error {
@@ -164,6 +167,19 @@ export class EngineClient {
     opts?: CallOptions,
   ): Promise<ResponseMap['heatmap']> {
     return this.call({ op: 'heatmap', aId, bId, amplify }, opts);
+  }
+
+  markEmbed(input: MarkInput, opts?: CallOptions): Promise<MarkOutput> {
+    return this.call({ op: 'markEmbed', input }, opts);
+  }
+
+  markDetect(imageId: string, key: string, opts?: CallOptions): Promise<WatermarkDetection> {
+    return this.call({ op: 'markDetect', imageId, key }, opts);
+  }
+
+  /** Re-encode a loaded image as JPEG (quality 0..1) in the worker. */
+  jpeg(imageId: string, quality: number, opts?: CallOptions): Promise<ArrayBuffer> {
+    return this.call({ op: 'jpeg', imageId, quality }, opts);
   }
 
   release(imageId: string): Promise<null> {

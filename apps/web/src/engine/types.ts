@@ -82,7 +82,26 @@ export interface CoreApi {
   analyze(img: RgbaImage): AnalysisReport;
   diffHeatmap(a: RgbaImage, b: RgbaImage, amplify?: number): RgbaImage;
   passwordStrength(pw: string): PasswordStrength;
+  watermarkEmbed(
+    img: RgbaImage,
+    key: string,
+    id: Uint8Array,
+    opts?: { strength?: number },
+  ): Promise<{ image: RgbaImage; psnr: number; verified: boolean }>;
+  watermarkDetect(img: RgbaImage, key: string): Promise<WatermarkDetection>;
 }
+
+/** Robust watermark detection (docs/WATERMARK.md §7). */
+export interface WatermarkDetection {
+  found: boolean;
+  id?: Uint8Array;
+  confidence: number;
+  rho: number;
+}
+
+/** Same value as core's DEFAULT_STRENGTH (checked by a unit test); kept here so the UI bundle doesn't import core. */
+export const MARK_DEFAULT_STRENGTH = 1;
+export const MARK_MAX_ID_BYTES = 8;
 
 // ---------------------------------------------------------------------------
 // Web app worker protocol
@@ -141,6 +160,23 @@ export interface HideOutput {
   height: number;
 }
 
+export interface MarkInput {
+  imageId: string;
+  key: string;
+  id: Uint8Array;
+  strength: number;
+}
+
+export interface MarkOutput {
+  markedId: string;
+  png: ArrayBuffer;
+  preview: ImageBitmap | null;
+  psnr: number;
+  verified: boolean;
+  width: number;
+  height: number;
+}
+
 export type ProgressStage = EmbedStage | ExtractStage | 'decode';
 
 export type Request =
@@ -151,6 +187,9 @@ export type Request =
   | { op: 'reveal'; imageId: string; password: string }
   | { op: 'analyze'; imageId: string }
   | { op: 'heatmap'; aId: string; bId: string; amplify: number }
+  | { op: 'markEmbed'; input: MarkInput }
+  | { op: 'markDetect'; imageId: string; key: string }
+  | { op: 'jpeg'; imageId: string; quality: number }
   | { op: 'release'; imageId: string };
 
 export interface ResponseMap {
@@ -161,6 +200,9 @@ export interface ResponseMap {
   reveal: Payload;
   analyze: AnalysisReport;
   heatmap: { preview: ImageBitmap | null; changed: number };
+  markEmbed: MarkOutput;
+  markDetect: WatermarkDetection;
+  jpeg: ArrayBuffer;
   release: null;
 }
 
