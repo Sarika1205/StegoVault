@@ -1,0 +1,477 @@
+{
+  "spec": "docs/FORMAT.md v2",
+  "generator": "python/tools/gen_vectors.py",
+  "conventions": {
+    "hex": "lowercase hex strings for byte strings",
+    "slots": "global slot indices, slot s -> RGBA byte offset 4*floor(s/3) + s mod 3",
+    "stego_rgba_sha256": "SHA-256 of the raw (H*W*4) RGBA buffer, row-major",
+    "bits_written": "128 salt bits + 256 header bits + 8*body_len per message",
+    "changed_slots": "number of RGBA bytes whose value differs from the cover",
+    "fill": "bits_written / (3*W*H)",
+    "psnr": "dB over the R,G,B channels (alpha excluded)",
+    "payload_plain": "exact container bytes (§5.5) after optional compression; encoders compare from these bytes"
+  },
+  "primitives": {
+    "prng": {
+      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "keystream_first64": "f29000b62a499fd0a9f39a6add2e7780f05d76ae4ab99fe5a6f69b3148c2363d0ebcb5deb52c83bd08a8a935182c9199d24356532881602f809eb383c5ff5d56",
+      "next_u32_first8": [4069523638, 709468112, 2851314282, 3710809984, 4032657070, 1253679077, 2801179441, 1220687421]
+    },
+    "rand_below": {
+      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "note": "each case starts from a fresh PRNG(key)",
+      "cases": [
+        {
+          "n": 1,
+          "first20": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        {
+          "n": 2,
+          "first20": [0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0]
+        },
+        {
+          "n": 3,
+          "first20": [1, 2, 0, 1, 1, 2, 1, 0, 2, 2, 2, 0, 2, 0, 2, 1, 0, 0, 1, 0]
+        },
+        {
+          "n": 7,
+          "first20": [5, 3, 5, 0, 1, 0, 4, 2, 6, 2, 2, 5, 1, 1, 3, 3, 4, 1, 4, 4]
+        },
+        {
+          "n": 1000,
+          "first20": [638, 112, 282, 984, 70, 77, 441, 421, 350, 405, 93, 41, 371, 407, 291, 126, 836, 894, 709, 62]
+        },
+        {
+          "n": 2147483649,
+          "first20": [709468112, 1253679077, 1220687421, 247248350, 145271093, 405574041, 679567407, 1314907836, 720549894, 868446709, 2037466789, 1354120998, 1247825636, 371476633, 1561671321, 547898689, 883299395, 744484009, 427386420, 750604907]
+        },
+        {
+          "n": 4294967295,
+          "first20": [4069523638, 709468112, 2851314282, 3710809984, 4032657070, 1253679077, 2801179441, 1220687421, 247248350, 3039593405, 145271093, 405574041, 3527628371, 679567407, 2157884291, 3321847126, 1314907836, 720549894, 868446709, 3251530062]
+        },
+        {
+          "n": 4294967296,
+          "first20": [4069523638, 709468112, 2851314282, 3710809984, 4032657070, 1253679077, 2801179441, 1220687421, 247248350, 3039593405, 145271093, 405574041, 3527628371, 679567407, 2157884291, 3321847126, 1314907836, 720549894, 868446709, 3251530062]
+        }
+      ]
+    },
+    "pfy": {
+      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "cases": [
+        {
+          "N": 1000,
+          "first50": [638, 291, 340, 912, 482, 972, 969, 472, 294, 196, 483, 976, 71, 154, 627, 636, 460, 98, 297, 676, 126, 401, 802, 282, 194, 625, 87, 828, 745, 316, 935, 408, 999, 412, 40, 141, 803, 443, 82, 50, 436, 189, 773, 478, 231, 557, 862, 856, 85, 562]
+        },
+        {
+          "N": 7,
+          "all": [5, 3, 4, 1, 0, 6, 2]
+        },
+        {
+          "N": 50331648,
+          "first50": [42991798, 4825055, 32742108, 36599902, 6125554, 45719650, 32939137, 12728044, 45921798, 19695074, 44607827, 2920956, 4413863, 25256165, 43955677, 50290996, 6285420, 15907077, 12809017, 30305825, 17253978, 24201730, 45498744, 39866659, 40846682, 30496171, 25811709, 19155313, 1391129, 44582528, 27661919, 39836667, 38885127, 39841432, 24733542, 35962977, 45962375, 24911074, 17969758, 19153072, 12492100, 19471392, 23517855, 27757036, 5787535, 11194645, 688534, 40269229, 6473797, 33348936]
+        }
+      ]
+    },
+    "kdf": [
+      {
+        "label": "ascii",
+        "password": "correct horse battery staple",
+        "password_utf8_raw": "636f727265637420686f727365206261747465727920737461706c65",
+        "password_utf8_nfc": "636f727265637420686f727365206261747465727920737461706c65",
+        "salt": "000102030405060708090a0b0c0d0e0f",
+        "master": "1b2946da71f41179e83b99dc33842d15741b87c4121c8c7f3781c1df864fb58b",
+        "lanes": {
+          "0": {
+            "k_enc": "8c671c1330aabb2d0573d0636cc420a61fe6ceb1fccf8cf91c5fee7b92618e02",
+            "k_perm": "0fc26c3e47766d8b4e6d280168072cce73e2e35ca67e623e859536f6ee0817f5",
+            "k_pm": "c6a3ec5094f004150e8cfddec1a97d2608b2f759501c97f1fe84fc51f51ed1be"
+          },
+          "1": {
+            "k_enc": "daf2841b597a9c6c8f1a3d3a44ec4ea6cd7365a7907dce2be4f998f64e2282cb",
+            "k_perm": "d3cd339d0b17ed28c287651ee386f99bff5a4919e3a6b1772910a115ffaa8b3a",
+            "k_pm": "b073ac0f6139a91ffc4afddaf998cd35c003d2aa2e121b71b8998b9751f3d291"
+          },
+          "2": {
+            "k_enc": "d7e910cfe0b9395f901561f643383dcd6a5405bc12449f2a987d6de8be73b430",
+            "k_perm": "7df464fdd95f172fe78064ada70309900a3f183c12714288ef3129e8254b4e74",
+            "k_pm": "f62a5421ec3777d3b9bbf405c74cef93c8e0146dad3e4d5a6f6eb0a19cdf1dee"
+          }
+        }
+      },
+      {
+        "label": "nfc-composed",
+        "password": "Café மறை",
+        "password_utf8_raw": "436166c3a920e0aeaee0aeb1e0af88",
+        "password_utf8_nfc": "436166c3a920e0aeaee0aeb1e0af88",
+        "salt": "000102030405060708090a0b0c0d0e0f",
+        "master": "751a0640da01389da8272eb60e793f1ca143da1d09f06de0681f80c70e71545a",
+        "lanes": {
+          "0": {
+            "k_enc": "69bf6a1cd5a61a7fc14a5b9bf36fe38ecc2381398aae1cca0b3f72a20664fee5",
+            "k_perm": "faca2b58c2840ff0e1e27fcaf9572f3c9684f65af288eb96e52d7e7c1bd92e11",
+            "k_pm": "69234db82fe86a80282c53fb741f408637a3fb0cdd22f7207c5f59a1780b767c"
+          },
+          "1": {
+            "k_enc": "7289cc8100e0b3fb497dc62fce780e3ffd10b804624196194dc7f322452d0731",
+            "k_perm": "03ef37f832d8b24bdf0e3f4aaf5a05577ff4f8ceac2ed0bb836baa238baf3b12",
+            "k_pm": "117e7b2c8451516914af84202e9f90805149e0bb9b8210420d12f7f4fbd261d3"
+          },
+          "2": {
+            "k_enc": "67982de31acd48c109da01e02a83491a4b64089798a25f5cd5a20c49e7b8c8de",
+            "k_perm": "61865aa43873f91c24e388da3839eaff618e0c50ede4189b9c4862268db4600b",
+            "k_pm": "f482605cc07f2ff36cf2f7f485f525d33e60d0df6c84467ecc9ee3bd27821535"
+          }
+        }
+      },
+      {
+        "label": "nfc-decomposed (must equal nfc-composed)",
+        "password": "Café மறை",
+        "password_utf8_raw": "43616665cc8120e0aeaee0aeb1e0af88",
+        "password_utf8_nfc": "436166c3a920e0aeaee0aeb1e0af88",
+        "salt": "000102030405060708090a0b0c0d0e0f",
+        "master": "751a0640da01389da8272eb60e793f1ca143da1d09f06de0681f80c70e71545a",
+        "lanes": {
+          "0": {
+            "k_enc": "69bf6a1cd5a61a7fc14a5b9bf36fe38ecc2381398aae1cca0b3f72a20664fee5",
+            "k_perm": "faca2b58c2840ff0e1e27fcaf9572f3c9684f65af288eb96e52d7e7c1bd92e11",
+            "k_pm": "69234db82fe86a80282c53fb741f408637a3fb0cdd22f7207c5f59a1780b767c"
+          },
+          "1": {
+            "k_enc": "7289cc8100e0b3fb497dc62fce780e3ffd10b804624196194dc7f322452d0731",
+            "k_perm": "03ef37f832d8b24bdf0e3f4aaf5a05577ff4f8ceac2ed0bb836baa238baf3b12",
+            "k_pm": "117e7b2c8451516914af84202e9f90805149e0bb9b8210420d12f7f4fbd261d3"
+          },
+          "2": {
+            "k_enc": "67982de31acd48c109da01e02a83491a4b64089798a25f5cd5a20c49e7b8c8de",
+            "k_perm": "61865aa43873f91c24e388da3839eaff618e0c50ede4189b9c4862268db4600b",
+            "k_pm": "f482605cc07f2ff36cf2f7f485f525d33e60d0df6c84467ecc9ee3bd27821535"
+          }
+        }
+      }
+    ],
+    "public": {
+      "width": 64,
+      "height": 64,
+      "k_pub": "4d044893aa5e11b6eb7f64841a8c702099e1166cda60b84a3de154d9ee43a0e5",
+      "k_pub_pm": "3dc3aab06a7fd31d375db818cf0ef3d51d9a3c9825c2a85aeed2a5901a54ff9e",
+      "s_pub_first16": [6398, 7624, 8644, 1893, 7083, 10689, 693, 8826, 9383, 2126, 11541, 12052, 9822, 4994, 4577, 8764]
+    }
+  },
+  "vectors": [
+    {
+      "name": "a-text-ascii",
+      "description": "64x64, short ASCII text, compress=never",
+      "width": 64,
+      "height": 64,
+      "cover": "grad-v1",
+      "cover_rgba_sha256": "961ab2d11d4882c0131a8ec076b10ac69352efeebb4193efea23446968d09e50",
+      "salt": "59afd86798fc38b08adc2f05320528d3",
+      "k_pub": "4d044893aa5e11b6eb7f64841a8c702099e1166cda60b84a3de154d9ee43a0e5",
+      "k_pub_pm": "3dc3aab06a7fd31d375db818cf0ef3d51d9a3c9825c2a85aeed2a5901a54ff9e",
+      "s_pub_first16": [6398, 7624, 8644, 1893, 7083, 10689, 693, 8826, 9383, 2126, 11541, 12052, 9822, 4994, 4577, 8764],
+      "messages": [
+        {
+          "role": "real",
+          "password": "correct horse battery staple",
+          "lane": 0,
+          "payload": {
+            "kind": "text",
+            "text": "Meet at the old mill at dawn."
+          },
+          "payload_plain": "01000000001d4d65657420617420746865206f6c64206d696c6c206174206461776e2e",
+          "payload_len": 35,
+          "compressed": false,
+          "capacity_bytes": 1472,
+          "intermediates": {
+            "master": "7165b74b8de6e19481d70faca8fa97aad6e2d9ec6d0890b82ab90e65cd7acfb6",
+            "k_enc": "df83537253fbf4eb636ff56cb1be88f5beef780fe43c3d00e2db30b0c7de859c",
+            "k_perm": "19dcd358ec215caef91b07a757fcefef79632076f4bde64458bbbf362b09cc2e",
+            "k_pm": "fbce1bf99bafa468916f1b2960119555080fac4261f124574dd903cbc12c43ef",
+            "order_first32": [5151, 10703, 6403, 5443, 136, 2498, 6790, 3320, 7174, 5322, 9967, 1285, 3224, 12152, 6161, 5259, 1322, 110, 6459, 10295, 9081, 8666, 4167, 10856, 3423, 11522, 2066, 4903, 1675, 6556, 4741, 8342],
+            "header_plain": "53560200010000000000003300000000",
+            "hdr_ct": "84162e4b32a647f1449f520f6fa2f20a3bdd4fdee82ffe1e3a4018892b1d6cb4",
+            "body_ct_sha256": "1c62388521b9026e581171c9fc66a06759b39b6f72022136c33544b1a245066c",
+            "stream_bits": 664
+          }
+        }
+      ],
+      "expected": {
+        "stego_rgba_sha256": "886bd107018268f5f2c0bfff49f8b2a6a7def3af7f2b5e6d1d1092537dbedd7a",
+        "changed_slots": 397,
+        "bits_written": 792,
+        "fill": 0.064453125,
+        "psnr": 63.037711,
+        "png": "a-text-ascii.png"
+      }
+    },
+    {
+      "name": "b-text-unicode-odd",
+      "description": "97x61 (odd sizes), Tamil + emoji text, deflate-raw compressed",
+      "width": 97,
+      "height": 61,
+      "cover": "grad-v1",
+      "cover_rgba_sha256": "9dd39058aa01dc4226562ec8753d9f5e09820e87591742573df64419e6f5323a",
+      "salt": "0421bb213161647928d8d72fb9dd78e3",
+      "k_pub": "b56e2d2d0d9b6dcea535cddef376f26993e0b1255721496f599927e9ec6a6566",
+      "k_pub_pm": "93052f04addad7f3abd7c5f6c6869af24ee2c5addcf9842d4b67d8db0d3bd879",
+      "s_pub_first16": [3882, 9245, 6822, 7926, 11713, 15107, 11704, 7602, 10864, 16251, 7895, 13940, 7476, 6424, 6238, 13706],
+      "messages": [
+        {
+          "role": "real",
+          "password": "நூலகம் library 🔑 key",
+          "lane": 0,
+          "payload": {
+            "kind": "text",
+            "text": "மறைக்கப்பட்ட செய்தி 🗝️👁 — the ink is dry. மறைக்கப்பட்ட செய்தி 🗝️👁 — the ink is dry. மறைக்கப்பட்ட செய்தி 🗝️👁 — the ink is dry. மறைக்கப்பட்ட செய்தி 🗝️👁 — the ink is dry. "
+          },
+          "payload_plain": "0101000001607bb06edd83751b1facef78b06eea83f5bd2072dd2a3063d58375f3c18cf90a0fd6cd7ab0beedc1baf560fe9207ebf62b7c983f7deefb1dfd1fe64f6c5478d43045a124235521332f5b21b35821a5a8520fa865d45c90b900",
+          "payload_len": 94,
+          "compressed": true,
+          "capacity_bytes": 2154,
+          "intermediates": {
+            "master": "8803ae75362629073ef4aae4b87c8f0e21487442dbbd6d9c0d742fb858511291",
+            "k_enc": "c148f913e72085a5bb4821f763a99670a0ab0f655cbce1f47e3ccc5c8876638b",
+            "k_perm": "2647b44ca9912ec62d5fe69e3800aa33a8816dd2afd7bfd91dc9b4d58cffbbc0",
+            "k_pm": "885a0fa193f371d1b16b3cf3230d076cede78a9821e8ebffde7140c1d4ea4f61",
+            "order_first32": [2881, 9051, 12277, 14377, 11108, 15235, 5657, 15355, 4701, 10715, 8244, 10169, 2625, 5817, 5070, 11201, 388, 15372, 6840, 13632, 10562, 12341, 1302, 3367, 4382, 16732, 8310, 6816, 14595, 2614, 1164, 14906],
+            "header_plain": "53560200010000000000006e00000000",
+            "hdr_ct": "2296e7985cf8c19f6135d40ad98e97505adfdcafffe34f415e9507ff00fd0fa6",
+            "body_ct_sha256": "3abf400f455e106ece3c6c57c519784bda0df71619e27157eef43d079dc4551f",
+            "stream_bits": 1136
+          }
+        }
+      ],
+      "expected": {
+        "stego_rgba_sha256": "a59b7cd04b2d39a2b4baadec4868288c2f0044260957a293cbff13a288e4f692",
+        "changed_slots": 655,
+        "bits_written": 1264,
+        "fill": 0.071207256,
+        "psnr": 62.460619,
+        "png": "b-text-unicode-odd.png"
+      }
+    },
+    {
+      "name": "c-file-compressed",
+      "description": "128x128, file payload (name, mime, binary), compressed",
+      "width": 128,
+      "height": 128,
+      "cover": "grad-v1",
+      "cover_rgba_sha256": "81c1fb1fcdd8a628a8477b314317568ca52859ca6464368aec5e859a199c7a32",
+      "salt": "f5a3b90dd4e8dbf16aa76d2497368d42",
+      "k_pub": "1939b2e1895ea6786c3ab60cf57fb918037789de5bc1ad8400c05c12519a33eb",
+      "k_pub_pm": "ae0b3f1c4b8fd527c679fd250429f4763f59e96e839ad9468348de12569bd5ba",
+      "s_pub_first16": [10126, 15011, 21459, 14889, 20305, 23796, 11366, 18560, 27509, 4813, 47746, 20024, 15843, 31339, 42039, 24804],
+      "messages": [
+        {
+          "role": "real",
+          "password": "dead drop 42 under the bridge",
+          "lane": 0,
+          "payload": {
+            "kind": "file",
+            "name": "field-notes.bin",
+            "mime": "application/octet-stream",
+            "data": "6e340b9cffb37a984bf5122f344554c5dbc1b4c900ffe48d084fed08b978af4de52d9c508c502347e77b9a9ae9e30b0d67586e98fad27da0ca358758f6d27e6cbeead77994cf57332b4c342f5433ebe501ba4719c80b6fe9e7cf46a078fed4faef6cbd2161eaea799d1e0e2d9459d0654d7b3ef7300acf70dc0e9c3658a1a3edc555eab45d08845a4a64a107f0cb3253f299791cddd3d666ab897fbdedfa502b83891d7fe85c33e52f0fd1e89b8de1d57cb7c4547cf265358f11b05da785e43e452ba1ddef80246c68aa2e2ee5dff96e58f7b0780592032e77adfc95029e73b1bd4fc42a21f1f8601f18d650d205d71d9652595f37edd08cffe679bb831c95b636a9e7f1c95b82ffbb7208bc9b5d7c048a331fdde7032f33334359b90efed75d09fc96082d34c2dfbbf3f11cb5b43e70951dcee3a7a4f3aa265fda17a34611b1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "payload_plain": "02010000026c000f6669656c642d6e6f7465732e62696e00186170706c69636174696f6e2f6f637465742d73747265616dcb33e19ef37f73d50cefaf42fa26ae21476f1fdc7292e1ff935e0effb71c3b2bd6fb3ed59d13d013a0ecfebc7ad6ac978fb979d323f266fcba54bbe094697bc4b74b7539fb5e5daf9c723edc58dbc7443fc4f8f553c65dee9227b8f35f3e3fefb6a0e2df955fef73f62a26be7a5539578e4f774ae48554df6abbef065ce70beef0cd318b58b8f8edd1d0575b62395aa2bc5216b27f386d14fc6966a5ccddcbd7d25677d6ef7dfb2b40bbb953b6fe458cf1537dfe8b2f66f73ebc5ab3fd4848cda754d37ec10db1cb5b9fd8b96a2fbcfbbe41252763959eded3fb3ff322be6fa8609dc4ac57bef6cf54a679c51bf7fa1fd152fcf823415ee25ac025d6ebb2d38222e3cddf5ee8f9ffac7277b3ccd46d662b9f7f3c19ddf47f7711c79ed9b1352c5dc6f2779f33eb1b1b3b47eee4fb773d96f3cf340e5d9343f7777ffe28b3758b5dc154d9738f972ff9bc4a2dfe96f86237c18d0ca380680000",
+          "payload_len": 394,
+          "compressed": true,
+          "capacity_bytes": 6080,
+          "intermediates": {
+            "master": "3c9746c1af0296eee72d17c471917785f2b90d6a782b24f90084c0ac3c3137d6",
+            "k_enc": "49ab8c01731cdf31085144da280bce9f355b9852565b7879e837ae4c94f76841",
+            "k_perm": "f51b3dd6c4ceb00da6436e9241549ad2f3e398f14ee6a20553520df2afa055c8",
+            "k_pm": "8637653409c75ff1bcc88bb53f16c04c1c0a433d9a528ab4c41ab2c9ad951192",
+            "order_first32": [1552, 43678, 11581, 48398, 21822, 44756, 48348, 28862, 11699, 45873, 5268, 14256, 3786, 46705, 8987, 6450, 37817, 26362, 20185, 5891, 44738, 20601, 33108, 11839, 16166, 12989, 25675, 27159, 6738, 42313, 1650, 46681],
+            "header_plain": "53560200010000000000019a00000000",
+            "hdr_ct": "9d7da89219fa3f02db4bfc45cc253efa471600f57fbb5722d593b75bf4eb4c9f",
+            "body_ct_sha256": "025c4ed28a507a3c1f115724f24fac62a3c9e8645cd2933d55b51399f23932f2",
+            "stream_bits": 3536
+          }
+        }
+      ],
+      "expected": {
+        "stego_rgba_sha256": "41d143b88bbd2930ea7c0098b0f7c5ec8b91203d9d7cf94538e9ece98a26ea8b",
+        "changed_slots": 1820,
+        "bits_written": 3664,
+        "fill": 0.074544271,
+        "psnr": 62.445502,
+        "png": "c-file-compressed.png"
+      }
+    },
+    {
+      "name": "d-deniable",
+      "description": "96x96 deniable: real message lane 1, decoy lane 2 (laneForReal=1)",
+      "width": 96,
+      "height": 96,
+      "cover": "grad-v1",
+      "cover_rgba_sha256": "afdb42912ce97a3d52d1cb2badda7a196e9a7b9b9af1e4423e223745dc2cef16",
+      "salt": "13ea27ad6292627d23964ee570ae29bd",
+      "k_pub": "f16c57e77dd5eb66c4b500911ca829dc36403f3905f1879735d349584f48cf5e",
+      "k_pub_pm": "31e009585a822368ba02b3fb938857d48f791e548e1168d03f3afcb69c222082",
+      "s_pub_first16": [15332, 26741, 16997, 15564, 11120, 11045, 22321, 9833, 8196, 4064, 21712, 3983, 2496, 7330, 2841, 4305],
+      "messages": [
+        {
+          "role": "real",
+          "password": "real-password lantern 9",
+          "lane": 1,
+          "payload": {
+            "kind": "text",
+            "text": "The real list is in locker 17."
+          },
+          "payload_plain": "01000000001e546865207265616c206c69737420697320696e206c6f636b65722031372e",
+          "payload_len": 36,
+          "compressed": false,
+          "capacity_bytes": 1664,
+          "intermediates": {
+            "master": "f333539986586c066971cadfe26db1bf1d381fd62c2e990b81b6c817bea79214",
+            "k_enc": "5556646cbb956a81c62b516eee766bad34becf3e03d938fc6526ddc63871c78b",
+            "k_perm": "624b991642eb1b72494bfa5cc7d856f476ef76be3bac7f0a89e22a92be9ab28f",
+            "k_pm": "73f9d342f71b5132fc45e13f80b9dc46a1ab73003b4d2af9b573da2fdb3eab03",
+            "order_first32": [21925, 25254, 2443, 10596, 7165, 9625, 25915, 23636, 11660, 24416, 15836, 7784, 3350, 2839, 5528, 26180, 12762, 20082, 25393, 6990, 8006, 21643, 16778, 6127, 9235, 15656, 23082, 21372, 3096, 156, 21188, 9264],
+            "header_plain": "53560201010000000000003400000000",
+            "hdr_ct": "3d552fb76677c30ad9e06f1ac62277c2107f7dfcaaf0fa43e1ab6a465c249a9c",
+            "body_ct_sha256": "a53c67a109cad003a395d291ab4cf5f72f1a883b4a361895c909ead3a7bce6a2",
+            "stream_bits": 672
+          }
+        },
+        {
+          "role": "decoy",
+          "password": "decoy-password kettle 3",
+          "lane": 2,
+          "payload": {
+            "kind": "text",
+            "text": "Grocery list: eggs, rice, tea."
+          },
+          "payload_plain": "01000000001e47726f63657279206c6973743a20656767732c20726963652c207465612e",
+          "payload_len": 36,
+          "compressed": false,
+          "capacity_bytes": 1664,
+          "intermediates": {
+            "master": "4d21786885bb03b4370658d9c91451a77ddd4c7d5a707b25d247722109f69683",
+            "k_enc": "87379c8a91daafbe0c32d7efa8d8c0c7d5b621f863eb18af6c9c2d2db194baf8",
+            "k_perm": "31d358ff59c57df51cf804e69a40bd2f0abe8fed6b28d4691dfc766e3c604778",
+            "k_pm": "c5c9ad957f348d7db685c008df6501f7702f1c84b8dce5017bca9bcfaa73f6bd",
+            "order_first32": [13875, 6886, 6597, 11961, 6867, 14788, 6700, 14033, 26877, 13834, 2049, 6911, 15129, 5655, 2351, 23050, 10133, 11541, 3437, 18839, 24215, 20507, 15442, 6579, 17079, 1702, 3759, 21423, 10665, 9453, 6286, 7775],
+            "header_plain": "53560202010000000000003400000000",
+            "hdr_ct": "cdbad5549429a5a91f36b197539cb64f954f1866731148d0025319423c4e1e0c",
+            "body_ct_sha256": "1f1a771ce7a65e4e88e89794b3224235e9d6e12e73d27fd51d7ee4c79027b513",
+            "stream_bits": 672
+          }
+        }
+      ],
+      "expected": {
+        "stego_rgba_sha256": "2e9f4f94d5844ac99660868a72c3692febff05b81d8f87f577dee2382d509816",
+        "changed_slots": 747,
+        "bits_written": 1472,
+        "fill": 0.053240741,
+        "psnr": 63.814235,
+        "png": "d-deniable.png"
+      }
+    },
+    {
+      "name": "e-full-capacity",
+      "description": "64x64, payload of exactly capacity_bytes(0) = 1472 bytes, compress=never",
+      "width": 64,
+      "height": 64,
+      "cover": "grad-v1",
+      "cover_rgba_sha256": "961ab2d11d4882c0131a8ec076b10ac69352efeebb4193efea23446968d09e50",
+      "salt": "abd388055bb934ace4cf9089f9790409",
+      "k_pub": "4d044893aa5e11b6eb7f64841a8c702099e1166cda60b84a3de154d9ee43a0e5",
+      "k_pub_pm": "3dc3aab06a7fd31d375db818cf0ef3d51d9a3c9825c2a85aeed2a5901a54ff9e",
+      "s_pub_first16": [6398, 7624, 8644, 1893, 7083, 10689, 693, 8826, 9383, 2126, 11541, 12052, 9822, 4994, 4577, 8764],
+      "messages": [
+        {
+          "role": "real",
+          "password": "full to the brim 1472",
+          "lane": 0,
+          "payload": {
+            "kind": "text",
+            "text": "!(/6=DKRY`gnu|%,3:AHOV]dkry\")07>ELSZahov}&-4;BIPW^elsz#*18?FMT[bipw~'.5<CJQX_fmt{$+29@GNU\\cjqx!(/6=DKRY`gnu|%,3:AHOV]dkry\")07>ELSZahov}&-4;BIPW^elsz#*18?FMT[bipw~'.5<CJQX_fmt{$+29@GNU\\cjqx!(/6=DKRY`gnu|%,3:AHOV]dkry\")07>ELSZahov}&-4;BIPW^elsz#*18?FMT[bipw~'.5<CJQX_fmt{$+29@GNU\\cjqx!(/6=DKRY`gnu|%,3:AHOV]dkry\")07>ELSZahov}&-4;BIPW^elsz#*18?FMT[bipw~'.5<CJQX_fmt{$+29@GNU\\cjqx!(/6=DKRY`gnu|%,3:AHOV]dkry\")07>ELSZahov}&-4;BIPW^elsz#*18?FMT[bipw~'.5<CJQX_fmt{$+29@GNU\\cjqx!(/6=DKRY`gnu|%,3:AHOV]dkry\")07>ELSZahov}&-4;BIPW^elsz#*18?FMT[bipw~'.5<CJQX_fmt{$+29@GNU\\cjqx!(/6=DKRY`gnu|%,3:AHOV]dkry\")07>ELSZahov}&-4;BIPW^elsz#*18?FMT[bipw~'.5<CJQX_fmt{$+29@GNU\\cjqx!(/6=DKRY`gnu|%,3:AHOV]dkry\")07>ELSZahov}&-4;BIPW^elsz#*18?FMT[bipw~'.5<CJQX_fmt{$+29@GNU\\cjqx!(/6=DKRY`gnu|%,3:AHOV]dkry\")07>ELSZahov}&-4;BIPW^elsz#*18?FMT[bipw~'.5<CJQX_fmt{$+29@GNU\\cjqx!(/6=DKRY`gnu|%,3:AHOV]dkry\")07>ELSZahov}&-4;BIPW^elsz#*18?FMT[bipw~'.5<CJQX_fmt{$+29@GNU\\cjqx!(/6=DKRY`gnu|%,3:AHOV]dkry\")07>ELSZahov}&-4;BIPW^elsz#*18?FMT[bipw~'.5<CJQX_fmt{$+29@GNU\\cjqx!(/6=DKRY`gnu|%,3:AHOV]dkry\")07>ELSZahov}&-4;BIPW^elsz#*18?FMT[bipw~'.5<CJQX_fmt{$+29@GNU\\cjqx!(/6=DKRY`gnu|%,3:AHOV]dkry\")07>ELSZahov}&-4;BIPW^elsz#*18?FMT[bipw~'.5<CJQX_fmt{$+29@GNU\\cjqx!(/6=DKRY`gnu|%,3:AHOV]dkry\")07>ELSZahov}&-4;BIPW^elsz#*18?FMT[bipw~'.5<CJQX_fmt{$+29@GNU\\cjqx!(/6=DKRY`gnu|%,3:AHOV]dkry\")07>ELSZahov}&-4;BIPW^elsz#*18?FMT[bipw~'.5<CJQX_fmt{$+29@GNU\\cjqx!(/6=DKRY`gnu|%,3:AHOV]dkry\")07>ELSZahov}&-4;BIPW^elsz#*"
+          },
+          "payload_plain": "0100000005ba21282f363d444b525960676e757c252c333a41484f565d646b7279222930373e454c535a61686f767d262d343b424950575e656c737a232a31383f464d545b626970777e272e353c434a51585f666d747b242b323940474e555c636a717821282f363d444b525960676e757c252c333a41484f565d646b7279222930373e454c535a61686f767d262d343b424950575e656c737a232a31383f464d545b626970777e272e353c434a51585f666d747b242b323940474e555c636a717821282f363d444b525960676e757c252c333a41484f565d646b7279222930373e454c535a61686f767d262d343b424950575e656c737a232a31383f464d545b626970777e272e353c434a51585f666d747b242b323940474e555c636a717821282f363d444b525960676e757c252c333a41484f565d646b7279222930373e454c535a61686f767d262d343b424950575e656c737a232a31383f464d545b626970777e272e353c434a51585f666d747b242b323940474e555c636a717821282f363d444b525960676e757c252c333a41484f565d646b7279222930373e454c535a61686f767d262d343b424950575e656c737a232a31383f464d545b626970777e272e353c434a51585f666d747b242b323940474e555c636a717821282f363d444b525960676e757c252c333a41484f565d646b7279222930373e454c535a61686f767d262d343b424950575e656c737a232a31383f464d545b626970777e272e353c434a51585f666d747b242b323940474e555c636a717821282f363d444b525960676e757c252c333a41484f565d646b7279222930373e454c535a61686f767d262d343b424950575e656c737a232a31383f464d545b626970777e272e353c434a51585f666d747b242b323940474e555c636a717821282f363d444b525960676e757c252c333a41484f565d646b7279222930373e454c535a61686f767d262d343b424950575e656c737a232a31383f464d545b626970777e272e353c434a51585f666d747b242b323940474e555c636a717821282f363d444b525960676e757c252c333a41484f565d646b7279222930373e454c535a61686f767d262d343b424950575e656c737a232a31383f464d545b626970777e272e353c434a51585f666d747b242b323940474e555c636a717821282f363d444b525960676e757c252c333a41484f565d646b7279222930373e454c535a61686f767d262d343b424950575e656c737a232a31383f464d545b626970777e272e353c434a51585f666d747b242b323940474e555c636a717821282f363d444b525960676e757c252c333a41484f565d646b7279222930373e454c535a61686f767d262d343b424950575e656c737a232a31383f464d545b626970777e272e353c434a51585f666d747b242b323940474e555c636a717821282f363d444b525960676e757c252c333a41484f565d646b7279222930373e454c535a61686f767d262d343b424950575e656c737a232a31383f464d545b626970777e272e353c434a51585f666d747b242b323940474e555c636a717821282f363d444b525960676e757c252c333a41484f565d646b7279222930373e454c535a61686f767d262d343b424950575e656c737a232a31383f464d545b626970777e272e353c434a51585f666d747b242b323940474e555c636a717821282f363d444b525960676e757c252c333a41484f565d646b7279222930373e454c535a61686f767d262d343b424950575e656c737a232a31383f464d545b626970777e272e353c434a51585f666d747b242b323940474e555c636a717821282f363d444b525960676e757c252c333a41484f565d646b7279222930373e454c535a61686f767d262d343b424950575e656c737a232a31383f464d545b626970777e272e353c434a51585f666d747b242b323940474e555c636a717821282f363d444b525960676e757c252c333a41484f565d646b7279222930373e454c535a61686f767d262d343b424950575e656c737a232a",
+          "payload_len": 1472,
+          "compressed": false,
+          "capacity_bytes": 1472,
+          "intermediates": {
+            "master": "b75a5a84edd76d65fee55930f9acb72d5bb70e400e0c5a4dfe04efea85cb6cb0",
+            "k_enc": "dd361939e663a0d47544f1c7c7a5891623ff62b3ddb83b1ab88b5edbc3435f65",
+            "k_perm": "fc3777a522a66354bd1f669905165a6b5cfcb8798333b4ea2cc80b5bb82d85c6",
+            "k_pm": "82b3c039240c2ef5b2808b0e656e2881621860a825473997cf2e812a5a183dab",
+            "order_first32": [10064, 6289, 1815, 12220, 11140, 2221, 6342, 8167, 10380, 2237, 8905, 2290, 10257, 9045, 7454, 5571, 1058, 7192, 7504, 7507, 11840, 6097, 12250, 8874, 6656, 6646, 10811, 8324, 12281, 5568, 7611, 998],
+            "header_plain": "5356020001000000000005d000000000",
+            "hdr_ct": "5ea33508f8ef2f0cdf950aebc47e7a04f52387f2741b8c23afea6241073af6e3",
+            "body_ct_sha256": "1e2fef9cee0ad568190b8ae0d8d5c9176010d52cd02c27fbceea21cd163b1629",
+            "stream_bits": 12160
+          }
+        }
+      ],
+      "expected": {
+        "stego_rgba_sha256": "a46745b861ec6e225d2d9f12e88350d55843be5ccbbc53a3d7455e9619317b3c",
+        "changed_slots": 6106,
+        "bits_written": 12288,
+        "fill": 1.0,
+        "psnr": 51.168048,
+        "png": "e-full-capacity.png"
+      }
+    }
+  ],
+  "negative": [
+    {
+      "name": "f-wrong-password",
+      "description": "vector a's image, wrong password",
+      "base": "a-text-ascii",
+      "password": "correct horse battery stapler",
+      "tamper": null,
+      "expected_error": "NO_MESSAGE"
+    },
+    {
+      "name": "g-tamper-header",
+      "description": "vector a with one LSB flipped at header bit 5",
+      "base": "a-text-ascii",
+      "password": "correct horse battery staple",
+      "tamper": {
+        "stream_bit": 5,
+        "slot": 2498,
+        "byte_offset": 3330,
+        "op": "xor 1"
+      },
+      "tampered_rgba_sha256": "81c60022faf8b7ed0637206b778e98628a4098e0e597b890b7d4d319cc010cf4",
+      "png": "g-tamper-header.png",
+      "expected_error": "NO_MESSAGE"
+    },
+    {
+      "name": "h-tamper-body",
+      "description": "vector a with one LSB flipped at body bit 35",
+      "base": "a-text-ascii",
+      "password": "correct horse battery staple",
+      "tamper": {
+        "stream_bit": 291,
+        "slot": 2822,
+        "byte_offset": 3762,
+        "op": "xor 1"
+      },
+      "tampered_rgba_sha256": "c20790b53cedf6e63722591f688afce69eca9ab9b09e5775b55f3802ce5894d8",
+      "png": "h-tamper-body.png",
+      "expected_error": "NO_MESSAGE"
+    },
+    {
+      "name": "i-no-message",
+      "description": "plain grad-v1 64x64 cover, no message embedded",
+      "base": null,
+      "cover": "grad-v1",
+      "width": 64,
+      "height": 64,
+      "password": "correct horse battery staple",
+      "tamper": null,
+      "expected_error": "NO_MESSAGE"
+    },
+    {
+      "name": "j-deniable-third-password",
+      "description": "vector d's image, a password that is neither real nor decoy",
+      "base": "d-deniable",
+      "password": "neither of them",
+      "tamper": null,
+      "expected_error": "NO_MESSAGE"
+    }
+  ]
+}
