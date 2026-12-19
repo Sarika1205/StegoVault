@@ -9,9 +9,10 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "vitest run",
-    "test:interop": "vitest run test/interop",
-    "typecheck": "tsc --noEmit -p ."
+    "test": "vitest run --configLoader native",
+    "test:interop": "vitest run --configLoader native test/interop",
+    "typecheck": "tsc --noEmit -p .",
+    "bench": "node --experimental-strip-types bench/bench.ts"
   },
   "dependencies": {
     "@noble/hashes": "^2.5.1",
