@@ -277,13 +277,31 @@ URL, worker message or extension message.
 
 ## 9. Robust watermark mode
 
-Specified separately in §10 (added in milestone M4). The stealth format above does
-**not** survive lossy recompression, resizing, or screenshots; that is the job of the
-watermark mode.
+The robust watermark is a separate format with its own normative specification,
+[WATERMARK.md](WATERMARK.md). It shares only primitives with this document: the
+AES-256-CTR keystream (§4.1) and the partial Fisher–Yates shuffle (§4.3). Nothing in
+§3–§8 applies to it, and a stealth decoder never looks for it.
 
-## 10. Robust watermark mode (reserved)
+In summary, for orientation only (WATERMARK.md is authoritative):
 
-To be written in M4.
+- **Format id.** Keyed streams are derived under the domain string
+  `"StegoVault watermark v1"`; there is no header or magic in the image.
+- **Keying.** The key string is NFC-normalised and hashed with SHA-256 (no slow KDF,
+  because the mark is keyed, not encrypted). The hash selects a permutation of carrier
+  coefficients and a ±1 chip sequence.
+- **Payload and ECC.** A 1–8 byte ID plus a CRC-16, protected by a rate-1/3, K = 7
+  convolutional code and decoded by soft-decision Viterbi, spread over mid-frequency
+  DCT coefficients of a fixed 256 × 256 luma grid.
+
+The stealth format (§3–§8) does **not** survive lossy recompression, resizing or
+screenshots. The watermark survives typical JPEG/WebP re-encoding and proportional
+resizing, but carries no secret and does not survive cropping or rotation
+(WATERMARK.md §8, §10). For platform-by-platform results see
+[SURVIVAL_MATRIX.md](SURVIVAL_MATRIX.md).
+
+## 10. Reserved
+
+Intentionally empty, so that section numbers in other documents stay valid.
 
 ## 11. Test vectors
 
