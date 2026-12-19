@@ -18,12 +18,24 @@ export type SlotMap = 0 | 1 | 2;
 /** Stay sparse until draws exceed N/8 (FORMAT.md §8 memory bound), but never below this. */
 const SPARSE_LIMIT_MIN = 1 << 12;
 const TWO_32 = 4294967296;
+/** Dense swap steps processed per cache-blocked chunk, and log2 of the bucket span (entries). */
+const SWAP_CHUNK = 1 << 21;
+const BUCKET_SHIFT = 18;
+/** Bits in SlotSet's pre-filter (a 1-hash Bloom filter on the low bits of the value). */
+const FILTER_BITS = 1 << 16;
+
+interface Scratch {
+  sorted: Uint32Array;
+  counts: Int32Array;
+}
 
 /** Tiny open-addressing integer set for the ≤128 skipped S_pub slots (hot-loop friendly). */
 export class SlotSet {
   private readonly table: Int32Array;
   private readonly mask: number;
   readonly size: number;
+  /** Bit (v mod 2^16) is set for every member v: a clear bit rules v out cheaply. */
+  readonly filter = new Int32Array(FILTER_BITS >>> 5);
 
   constructor(values: ArrayLike<number>) {
     let cap = 16;
@@ -37,6 +49,7 @@ export class SlotSet {
         let h = (Math.imul(v, 0x9e3779b1) >>> 0) & this.mask;
         while (this.table[h]! !== -1) h = (h + 1) & this.mask;
         this.table[h] = v;
+        this.filter[(v >>> 5) & ((FILTER_BITS >>> 5) - 1)]! |= 1 << (v & 31);
         n++;
       }
     }
@@ -128,10 +141,78 @@ export class U32Map {
   }
 }
 
+/**
+ * out[at + k] = rand_below(m0 − k) for k = 0 … want−1 (inlined KeystreamPrng.randBelow).
+ * Stops early when the keystream buffer runs dry; returns the number of values drawn.
+ */
+function fillRandBelow(
+  prng: KeystreamPrng,
+  out: Uint32Array,
+  at: number,
+  want: number,
+  m0: number,
+): number {
+  const b = prng.buffer;
+  const end = b.length - 4;
+  let pos = prng.position;
+  let k = 0;
+  outer: for (; k < want; k++) {
+    const m = m0 - k;
+    for (;;) {
+      if (pos > end) break outer;
+      const x = ((b[pos]! << 24) | (b[pos + 1]! << 16) | (b[pos + 2]! << 8) | b[pos + 3]!) >>> 0;
+      pos += 4;
+      const q = Math.floor(x / m);
+      if ((q + 1) * m <= TWO_32) {
+        out[at + k] = x - q * m;
+        break;
+      }
+    }
+  }
+  prng.position = pos;
+  return k;
+}
+
+/** Map elements out[at … at+len) to global slots and drop skipped ones; returns end index. */
+function mapAndSkip(
+  out: Uint32Array,
+  at: number,
+  len: number,
+  map: SlotMap,
+  skip: SlotSet | null,
+): number {
+  const stop = at + len;
+  const add = map === 2 ? 3 : 0;
+  if (skip === null) {
+    if (map !== 0) {
+      for (let rd = at; rd < stop; rd++) {
+        const v = out[rd]!;
+        const q3 = (v / 3) | 0;
+        out[rd] = 6 * q3 + (v - 3 * q3) + add;
+      }
+    }
+    return stop;
+  }
+  const filter = skip.filter;
+  const fmask = (FILTER_BITS >>> 5) - 1;
+  let wr = at;
+  for (let rd = at; rd < stop; rd++) {
+    let g = out[rd]!;
+    if (map !== 0) {
+      const q3 = (g / 3) | 0;
+      g = 6 * q3 + (g - 3 * q3) + add;
+    }
+    if ((filter[(g >>> 5) & fmask]! >>> (g & 31)) & 1 && skip.has(g)) continue;
+    out[wr++] = g;
+  }
+  return wr;
+}
+
 export class PartialFisherYates {
   private i = 0;
   private sparse: U32Map | null = new U32Map();
   private dense: Uint32Array | null = null;
+  private scr: Scratch | null = null;
   private readonly sparseLimit: number;
 
   constructor(
@@ -195,9 +276,9 @@ export class PartialFisherYates {
   }
 
   /**
-   * Dense path, in two phases per batch for memory-level parallelism: (1) draw all
-   * rand_below values sequentially into `out`, (2) apply the swaps and map in place (the
-   * write index never overtakes the read index because skips only shrink the output).
+   * Dense path, in phases per batch for memory-level parallelism: (1) draw all rand_below
+   * values sequentially into `out`, (2) apply the swaps in cache-blocked chunks, (3) map and
+   * skip in place (the write index never overtakes the read index: skips only shrink output).
    */
   private drawDense(
     out: Uint32Array,
@@ -208,56 +289,91 @@ export class PartialFisherYates {
   ): number {
     const d = this.dense!;
     const n = this.n;
-    const prng = this.prng;
-    const b = prng.buffer;
-    const end = b.length - 4;
-    let pos = prng.position;
     let i = this.i;
     let w = 0;
-    const add = map === 2 ? 3 : 0;
     while (w < count && i < n) {
       const want = Math.min(count - w, n - i);
       const base = offset + w;
-      // Phase 1: rand_below(n - i - k), inlined (see KeystreamPrng.randBelow).
-      let k = 0;
-      outer: for (; k < want; k++) {
-        const m = n - i - k;
-        for (;;) {
-          if (pos > end) break outer;
-          const x =
-            ((b[pos]! << 24) | (b[pos + 1]! << 16) | (b[pos + 2]! << 8) | b[pos + 3]!) >>> 0;
-          pos += 4;
-          const q = Math.floor(x / m);
-          if ((q + 1) * m <= TWO_32) {
-            out[base + k] = x - q * m;
-            break;
-          }
-        }
+      const k = fillRandBelow(this.prng, out, base, want, n - i);
+      for (let c = 0; c < k; c += SWAP_CHUNK) {
+        const len = Math.min(SWAP_CHUNK, k - c);
+        this.swapChunk(d, out, base + c, len, i);
+        i += len;
       }
-      // Phase 2: swaps, mapping, skipping.
-      let wr = base;
-      const stop = base + k;
-      for (let rd = base; rd < stop; rd++) {
-        const j = i + out[rd]!;
-        const di = d[i]!;
-        const dj = d[j]!;
-        const v = dj === 0 ? j : dj - 1;
-        d[j] = di === 0 ? i + 1 : di;
-        i++;
-        let g = v;
-        if (map !== 0) {
-          const q3 = (v / 3) | 0;
-          g = 6 * q3 + (v - 3 * q3) + add;
-        }
-        if (skip !== null && skip.has(g)) continue;
-        out[wr++] = g;
-      }
-      w = wr - offset;
+      w = mapAndSkip(out, base, k, map, skip) - offset;
       if (k < want) break; // keystream dry
     }
-    prng.position = pos;
     this.i = i;
     return w;
+  }
+
+  /**
+   * Swap steps i0 … i0+len−1 of the dense PFY, given r = rand_below values in out[at…];
+   * replaces them by the emitted elements. Equivalent to the plain loop
+   *
+   *   j = i + r; v = a[j]; a[j] = a[i]; emit v
+   *
+   * but cache/TLB friendly: positions j < i0+len ("near") are read as a[i] later in this
+   * chunk, so they are handled in step order on a small, cache-resident range. Positions
+   * j ≥ i0+len ("far") are only touched by other far steps of this chunk, so those steps are
+   * bucketed by address (stable, i.e. step order is kept per address) and applied bucket by
+   * bucket, turning random DRAM/TLB misses into mostly region-local accesses.
+   */
+  private swapChunk(d: Uint32Array, out: Uint32Array, at: number, len: number, i0: number): void {
+    const s = this.scratch(len);
+    const counts = s.counts;
+    const sorted = s.sorted;
+    const iEnd = i0 + len;
+    // Pass A: histogram of far positions by bucket.
+    counts.fill(0);
+    let nf = 0;
+    for (let k = 0; k < len; k++) {
+      const j = i0 + k + out[at + k]!;
+      if (j >= iEnd) {
+        counts[(j >>> BUCKET_SHIFT) + 1]!++;
+        nf++;
+      }
+    }
+    const nb = counts.length;
+    for (let b = 1; b < nb; b++) counts[b]! += counts[b - 1]!;
+    // Pass B: steps in order; near swaps in place, far steps scattered to their bucket.
+    for (let k = 0; k < len; k++) {
+      const i = i0 + k;
+      const j = i + out[at + k]!;
+      const di = d[i]!;
+      const wv = di === 0 ? i + 1 : di;
+      if (j < iEnd) {
+        const dj = d[j]!;
+        out[at + k] = dj === 0 ? j : dj - 1;
+        d[j] = wv;
+      } else {
+        const p = 3 * counts[j >>> BUCKET_SHIFT]!++;
+        sorted[p] = j;
+        sorted[p + 1] = wv;
+        sorted[p + 2] = at + k;
+      }
+    }
+    // Pass C: far steps, bucket by bucket (step order kept within each address).
+    const end = 3 * nf;
+    for (let p = 0; p < end; p += 3) {
+      const j = sorted[p]!;
+      const dj = d[j]!;
+      out[sorted[p + 2]!] = dj === 0 ? j : dj - 1;
+      d[j] = sorted[p + 1]!;
+    }
+  }
+
+  private scratch(len: number): Scratch {
+    let s = this.scr;
+    if (s === null || s.sorted.length < 3 * len) {
+      const cap = Math.max(len, Math.min(SWAP_CHUNK, this.n));
+      s = {
+        sorted: new Uint32Array(3 * cap),
+        counts: new Int32Array((this.n >>> BUCKET_SHIFT) + 2),
+      };
+      this.scr = s;
+    }
+    return s;
   }
 
   private drawSparse(

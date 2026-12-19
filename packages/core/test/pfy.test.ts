@@ -28,7 +28,48 @@ async function reference(n: number, count: number): Promise<number[]> {
   return out;
 }
 
+/** Typed-array reference for large N (same algorithm as `reference`). */
+async function referenceTyped(n: number, count: number): Promise<Uint32Array> {
+  const prng = await KeystreamPrng.create(KEY, 1 << 20);
+  const a = new Uint32Array(n);
+  for (let i = 0; i < n; i++) a[i] = i;
+  const out = new Uint32Array(count);
+  for (let i = 0; i < count; i++) {
+    let r = prng.randBelow(n - i);
+    while (r < 0) {
+      await prng.refill();
+      r = prng.randBelow(n - i);
+    }
+    const j = i + r;
+    const t = a[i] as number;
+    a[i] = a[j] as number;
+    a[j] = t;
+    out[i] = a[i] as number;
+  }
+  return out;
+}
+
 describe('PartialFisherYates', () => {
+  it('dense, cache-blocked swaps match the reference across several chunks', async () => {
+    // Several 2^21-step chunks, a near/far split that shrinks to nothing at the end
+    // (count = n), and a take() split that does not align with the chunks.
+    for (const [n, count] of [
+      [5_000_003, 4_700_000],
+      [2_300_000, 2_300_000],
+    ] as const) {
+      const ref = await referenceTyped(n, count);
+      const pfy = await make(n, 'dense', 1 << 20);
+      const a = await pfy.take(1_234_567);
+      const b = await pfy.take(count - 1_234_567);
+      let bad = -1;
+      for (let k = 0; k < count && bad < 0; k++) {
+        const got = k < a.length ? a[k] : b[k - a.length];
+        if (got !== ref[k]) bad = k;
+      }
+      expect(bad).toBe(-1);
+    }
+  }, 120_000);
+
   it('sparse == dense == auto == reference', async () => {
     for (const n of [1, 2, 3, 17, 1000, 100_003]) {
       const count = Math.min(n, 5000);
