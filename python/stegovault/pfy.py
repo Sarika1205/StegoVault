@@ -92,19 +92,27 @@ def pfy_prefix(key: bytes | bytearray, n: int, count: int) -> np.ndarray:
     same = sj[1:] == sj[:-1]
     last[si[1:][same]] = si[:-1][same]
 
-    # prev[k]: latest step k' < k whose target was position k.
-    q = np.searchsorted(skeys, idx * count + idx, side="left") - 1
-    ok = q >= 0
-    qc = np.where(ok, q, 0)
-    ok &= sj[qc] == idx
-    ptr = np.where(ok, si[qc], idx)  # roots point to themselves
+    # prev[k]: latest step k' < k whose target was position k. Within the sorted
+    # group of target k, the steps i < k come in ascending order, so the last of
+    # them (i.e. the last entry of the masked group) is prev[k].
+    m = (si < sj) & (sj < count)
+    mj = sj[m]
+    mi = si[m]
+    ends = np.ones(len(mj), dtype=bool)
+    ends[:-1] = mj[1:] != mj[:-1]
+    ptr = idx.copy()  # roots (no prev) point to themselves
+    ptr[mj[ends]] = mi[ends]
 
-    # Pointer jumping: ptr[k] -> root of k's chain = W(k).
-    while True:
-        nxt = ptr[ptr]
-        if np.array_equal(nxt, ptr):
+    # Pointer jumping on the non-root entries only: ptr[k] -> root = W(k).
+    sub = mj[ends]
+    while len(sub):
+        p = ptr[sub]
+        q = ptr[p]
+        moving = p != q
+        if not moving.any():
             break
-        ptr = nxt
+        ptr[sub] = q
+        sub = sub[moving]
 
     has_last = last >= 0
     return np.where(has_last, ptr[np.where(has_last, last, 0)], j)

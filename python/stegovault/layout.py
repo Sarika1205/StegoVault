@@ -37,17 +37,14 @@ def lane_to_global(lane: int, n: np.ndarray) -> np.ndarray:
     """Map lane-local slot indices to global slot indices (§5.2 table)."""
     if lane not in (1, 2):
         raise ValueError("lane must be 1 or 2")
-    pix = n // 3
-    ch = n - 3 * pix
-    if lane == 1:
-        return 3 * (2 * pix) + ch
-    return 3 * (2 * pix + 1) + ch
+    # 3*(2*pix + (L-1)) + ch  ==  n + 3*pix + 3*(L-1)   with pix = n // 3
+    return n + 3 * (n // 3) + 3 * (lane - 1)
 
 
 def slot_to_byte(slots: np.ndarray) -> np.ndarray:
     """Global slot -> byte offset in the RGBA buffer (``4p + c``)."""
-    p = slots // 3
-    return 4 * p + (slots - 3 * p)
+    # 4p + c with p = s // 3, c = s - 3p  ==  s + s // 3
+    return slots + slots // 3
 
 
 def capacity_bytes(lane: int, width: int, height: int) -> int:
@@ -83,7 +80,9 @@ def embedding_order(
     n_lane = lane_size(lane, width, height)
     draws = min(n_lane, count + SALT_BITS)  # at most 128 draws can be skipped
     g = lane_to_global(lane, pfy_prefix(k_perm, n_lane, draws))
-    g = g[~np.isin(g, s_pub)]
+    sp = np.sort(s_pub)
+    pos = np.minimum(np.searchsorted(sp, g), len(sp) - 1)
+    g = g[sp[pos] != g]  # drop draws that land on a public salt slot
     if len(g) < count:
         raise ValueError("lane too small")
     return g[:count]

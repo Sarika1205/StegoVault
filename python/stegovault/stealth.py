@@ -88,10 +88,13 @@ def payload_size(payload: Payload, compress: Compress = "auto") -> int:
 
 def lsb_match(flat: np.ndarray, offsets: np.ndarray, bits: np.ndarray, dbits: np.ndarray) -> None:
     """Vectorised §6 write of ``bits[t]`` into ``flat[offsets[t]]``."""
-    v = flat[offsets].astype(np.int16)
+    v = flat[offsets]
     need = (v & 1) != bits
-    up = np.where(v == 0, True, np.where(v == 255, False, dbits == 1))
-    flat[offsets] = np.where(need, np.where(up, v + 1, v - 1), v).astype(np.uint8)
+    if not need.any():
+        return
+    offsets, v, d = offsets[need], v[need], dbits[need]
+    up = (v == 0) | ((d == 1) & (v != 255))
+    flat[offsets] = np.where(up, v + np.uint8(1), v - np.uint8(1))
 
 
 def psnr(a: np.ndarray, b: np.ndarray) -> float:
@@ -199,12 +202,14 @@ def embed_raw(
             kdf.wipe(master)
 
     stego = flat.reshape(cover.shape)
-    changed = int(np.count_nonzero(flat != cover.reshape(-1)))
+    diff_at = np.flatnonzero(flat != cover.reshape(-1))  # never alpha: lsb_match skips it
+    d = flat[diff_at].astype(np.int64) - cover.reshape(-1)[diff_at].astype(np.int64)
+    sse = float(np.dot(d, d))
     return EmbedResult(
         image=stego,
-        changed_slots=changed,
+        changed_slots=len(diff_at),
         bits_written=bits_written,
-        psnr=psnr(cover, stego),
+        psnr=math.inf if sse == 0 else 10.0 * math.log10(255.0**2 * 3 * w * h / sse),
         fill=bits_written / (3 * w * h),
     )
 
