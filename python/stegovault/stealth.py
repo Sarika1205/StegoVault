@@ -235,23 +235,42 @@ def _try_lane(
         keys.wipe()
 
 
-def extract_raw(img: np.ndarray, password: str) -> bytes:
-    """Return the decrypted container bytes; ``StegoError('NO_MESSAGE')`` otherwise."""
+def extract_with_master(img: np.ndarray, master: bytes | bytearray) -> bytes:
+    """Steps 1–3 of §8 given an already derived ``master`` (tests, fuzzing).
+
+    Returns the decrypted container bytes or raises ``StegoError('NO_MESSAGE')``.
+    """
     img = as_rgba(img)
     h, w = img.shape[:2]
     flat = img.reshape(-1)
     s_pub = public_slots(w, h)
     salt = read_salt(flat, s_pub)
+    for lane in (0, 1, 2):
+        try:
+            return _try_lane(flat, w, h, salt, master, lane, s_pub)
+        except (HeaderError, ValueError):
+            continue
+    raise StegoError("NO_MESSAGE")
+
+
+def extract_raw(img: np.ndarray, password: str) -> bytes:
+    """Return the decrypted container bytes; ``StegoError('NO_MESSAGE')`` otherwise."""
+    img = as_rgba(img)
+    h, w = img.shape[:2]
+    salt = read_salt(img.reshape(-1), public_slots(w, h))
     master = kdf.derive_master(password, salt)
     try:
-        for lane in (0, 1, 2):
-            try:
-                return _try_lane(flat, w, h, salt, master, lane, s_pub)
-            except (HeaderError, ValueError):
-                continue
+        return extract_with_master(img, master)
     finally:
         kdf.wipe(master)
-    raise StegoError("NO_MESSAGE")
+
+
+def parse_container(data: bytes) -> Payload:
+    """Decode container bytes, mapping any defect to ``StegoError('NO_MESSAGE')``."""
+    try:
+        return decode_payload(data)
+    except MalformedPayload:
+        raise StegoError("NO_MESSAGE") from None
 
 
 def extract(img: np.ndarray, password: str) -> Payload:
@@ -260,11 +279,7 @@ def extract(img: np.ndarray, password: str) -> Payload:
     Raises ``StegoError('NO_MESSAGE')`` for a wrong password, an image without a
     message, or any tampering — never with more detail.
     """
-    data = extract_raw(img, password)
-    try:
-        return decode_payload(data)
-    except MalformedPayload:
-        raise StegoError("NO_MESSAGE") from None
+    return parse_container(extract_raw(img, password))
 
 
 __all__ = [
@@ -274,6 +289,8 @@ __all__ = [
     "embed_raw",
     "extract",
     "extract_raw",
+    "extract_with_master",
+    "parse_container",
     "lane_size",
     "payload_size",
 ]

@@ -38,7 +38,7 @@ include = ["stegovault*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra"
+addopts = "-ra -p no:hypothesispytest"
 
 [tool.ruff]
 line-length = 100
