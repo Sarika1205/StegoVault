@@ -61,7 +61,7 @@ function charsetSize(s: string): number {
     else if (ch.charCodeAt(0) < 128) symbol = true;
     else other = true;
   }
-  return (lower ? 26 : 0) + (upper ? 26 : 0) + (digit ? 10 : 0) + (symbol ? 33 : 0) + (other ? 100 : 0);
+  return (lower ? 26 : 0) + (upper ? 26 : 0) + (digit ? 10 : 0) + (symbol ? 33 : 0) + (other ? 40 : 0);
 }
 
 function capitalVariations(word: string): number {
@@ -226,7 +226,11 @@ export function passwordStrength(pw: string): PasswordStrength {
     log10 < 4 ? 0 : log10 < 8 ? 1 : log10 < 11 ? 2 : log10 < 14 ? 3 : 4;
   const blocked = score <= 1;
   let feedback: string;
-  if (RANK.has(pw.toLowerCase()) && (RANK.get(pw.toLowerCase()) ?? Infinity) <= WORD_BASE) {
+  if (score === 4) {
+    feedback = 'Strong password.';
+  } else if (score === 3) {
+    feedback = 'Good. A longer passphrase would be stronger still.';
+  } else if (RANK.has(pw.toLowerCase()) && (RANK.get(pw.toLowerCase()) ?? Infinity) <= WORD_BASE) {
     feedback = 'This is one of the most common passwords. Choose something nobody else uses.';
   } else if (patterns.has('repeat')) {
     feedback = 'Repeated characters like "aaa" or "abcabc" are easy to guess.';
@@ -234,18 +238,14 @@ export function passwordStrength(pw: string): PasswordStrength {
     feedback = 'Keyboard patterns like "qwerty" are among the first things attackers try.';
   } else if (patterns.has('sequence')) {
     feedback = 'Sequences like "abc" or "1234" are easy to guess.';
-  } else if (patterns.has('dictionary') && score <= 2) {
+  } else if (patterns.has('dictionary')) {
     feedback = 'A common word with a few digits or symbols is still easy to guess. Add more unrelated words.';
-  } else if (patterns.has('year') && score <= 2) {
+  } else if (patterns.has('year')) {
     feedback = 'Years and dates are easy to guess.';
   } else if (score <= 1) {
     feedback = 'Too short. Use a passphrase of four or more unrelated words.';
-  } else if (score === 2) {
-    feedback = 'Fair. Add another word or two to make it much harder to crack.';
-  } else if (score === 3) {
-    feedback = 'Good. A longer passphrase would be stronger still.';
   } else {
-    feedback = 'Strong password.';
+    feedback = 'Fair. Add another word or two to make it much harder to crack.';
   }
   return { score, blocked, feedback };
 }
