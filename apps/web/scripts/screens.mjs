@@ -43,7 +43,7 @@ async function session(
     await page
       .getByRole('button', { name: /sample/i })
       .click()
-      .catch(() => page.locator('.drop .btn--quiet').click());
+      .catch(() => page.locator('[data-page="hide"] .drop .btn--quiet').click());
     await page.waitForSelector('.print canvas');
     await page
       .locator('#hide-text')
@@ -56,6 +56,16 @@ async function session(
       await page.waitForSelector('[data-testid="detect-table"]', { timeout: 30000 });
       await page.waitForTimeout(300);
     }
+  }
+  if (tab === 'mark') {
+    await page.getByRole('button', { name: /sample/i }).click();
+    await page.waitForSelector('[data-page="mark"] .print canvas');
+    await page.locator('#mark-key').fill('ledger sparrow 19');
+    await page.locator('#mark-id').fill('ACME-07');
+    await page.getByTestId('mark-btn').click();
+    await page.waitForSelector('[data-testid="mark-verified"]', { timeout: 30000 });
+    await page.waitForSelector('[data-testid="mark-download-jpeg"]', { timeout: 30000 });
+    await page.waitForTimeout(300);
   }
   await page.screenshot({
     path: resolve(out, `${name}.jpg`),
@@ -74,6 +84,7 @@ await session('desktop-result', desktop, { result: true });
 await session('desktop-result-dark', desktop, { result: true, dark: true });
 await session('desktop-reveal', desktop, { tab: 'reveal' });
 await session('desktop-how', desktop, { tab: 'how' });
+await session('mark-light', desktop, { tab: 'mark' });
 await session('desktop-intro', desktop, { intro: true });
 await session('desktop-tamil', desktop, { lang: 'ta' });
 await session('mobile', { ...devices['Pixel 7'], deviceScaleFactor: 2 });
