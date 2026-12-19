@@ -34,6 +34,9 @@ import type {
 
 export const IS_STUB = true;
 
+/** The robust watermark has no stub: it is the real core's (pure TypeScript, no secrets). */
+export { watermarkEmbed, watermarkDetect } from '@stegovault/core';
+
 export class StegoError extends Error {
   code: StegoErrorCode;
   constructor(code: StegoErrorCode, message?: string) {

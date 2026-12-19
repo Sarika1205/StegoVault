@@ -3,6 +3,7 @@ import { engine } from './engine/client';
 import { I18nContext, LANGS, type Lang, initialLang, makeI18n, saveLang } from './i18n';
 import { type HideApi, HidePage } from './ui/hide';
 import { HowPage } from './ui/how';
+import { type MarkApi, MarkPage } from './ui/mark';
 import { Icon, Logo } from './ui/icons';
 import { type RevealApi, RevealPage } from './ui/reveal';
 import { imageFromTransfer } from './ui/util';
@@ -10,8 +11,8 @@ import { Walkthrough, introSeen } from './ui/walkthrough';
 import { applyTheme, effectiveTheme, saveTheme, type Theme } from './theme';
 import { takeSharedImage } from './share';
 
-type Tab = 'hide' | 'reveal' | 'how';
-const TABS: Tab[] = ['hide', 'reveal', 'how'];
+type Tab = 'hide' | 'reveal' | 'mark' | 'how';
+const TABS: Tab[] = ['hide', 'reveal', 'mark', 'how'];
 const VERSION = '2.0.0';
 
 const tabFromHash = (): Tab => {
@@ -29,6 +30,7 @@ export function App() {
   const [sharedErr, setSharedErr] = useState(false);
   const hideApi = useRef<HideApi | null>(null);
   const revealApi = useRef<RevealApi | null>(null);
+  const markApi = useRef<MarkApi | null>(null);
   const mainRef = useRef<HTMLElement>(null);
 
   const setLang = useCallback((l: Lang) => {
@@ -68,6 +70,7 @@ export function App() {
       e.preventDefault();
       const name = f.name && f.name !== 'image.png' ? f.name : 'pasted-image.png';
       if (tab === 'reveal') revealApi.current?.load(f, name);
+      else if (tab === 'mark') markApi.current?.load(f, name);
       else {
         if (tab !== 'hide') go('hide');
         hideApi.current?.load(f, name);
@@ -92,6 +95,7 @@ export function App() {
   const titles: Record<Tab, string> = {
     hide: t('hide.title'),
     reveal: t('reveal.title'),
+    mark: t('mark.title'),
     how: t('how.title'),
   };
 
@@ -180,6 +184,7 @@ export function App() {
           <div class="page-head">
             <h1 class="page-title">{titles[tab]}</h1>
             {tab === 'hide' && <p class="lede">{t('app.lede')}</p>}
+            {tab === 'mark' && <p class="lede">{t('mark.lede')}</p>}
             {sharedErr && (
               <p class="error-line" role="alert">
                 <Icon name="alert" size={18} />
@@ -199,6 +204,9 @@ export function App() {
                 hideApi.current?.load(f, n);
               }}
             />
+          </div>
+          <div hidden={tab !== 'mark'}>
+            <MarkPage register={(a) => (markApi.current = a)} />
           </div>
           <div hidden={tab !== 'how'}>
             <HowPage />

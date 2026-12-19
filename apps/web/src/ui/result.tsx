@@ -12,6 +12,8 @@ export function Compare(props: {
   coverId: string;
   stegoId: string;
   total: number;
+  /** Caption under the changed-pixel map. */
+  noteKey?: 'result.heatmapNote' | 'mark.heatmapNote';
 }) {
   const { t, num } = useI18n();
   const [view, setView] = useState<'compare' | 'heatmap'>('compare');
@@ -110,7 +112,10 @@ export function Compare(props: {
           )}
           {heat && (
             <figcaption class="small mono">
-              {t('result.heatmapNote', { changed: num(heat.changed), total: num(props.total) })}
+              {t(props.noteKey ?? 'result.heatmapNote', {
+                changed: num(heat.changed),
+                total: num(props.total),
+              })}
             </figcaption>
           )}
         </figure>

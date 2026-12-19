@@ -29,6 +29,7 @@ describe('i18n', () => {
       'stage.progress',
       'footer.version',
       'result.psnr',
+      'mark.strengthValue',
     ]);
     for (const [k, v] of Object.entries(ta)) {
       if (skip.has(k) || k.startsWith('unit.')) continue;

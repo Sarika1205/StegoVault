@@ -11,14 +11,17 @@
     "e2e": "playwright test",
     "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.node.json",
     "sample": "node scripts/make-sample.mjs",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "screens": "node scripts/screens.mjs",
+    "hero": "node scripts/hero.mjs"
   },
   "dependencies": {
-    "preact": "11.3.0",
-    "@stegovault/core": "2.0.0-dev"
+    "@stegovault/core": "2.0.0-dev",
+    "preact": "11.3.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@types/node": "22.20.8"
+    "@types/node": "22.20.8",
+    "gifenc": "1.0.3"
   }
 }

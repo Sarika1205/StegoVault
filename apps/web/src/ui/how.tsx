@@ -42,6 +42,8 @@ export function HowPage() {
           </a>
         </p>
 
+        <Survives />
+
         <section class="limits" aria-labelledby="limits-h">
           <h3 class="stamp stamp--signal" id="limits-h">
             {t('limits.title')}
@@ -54,6 +56,55 @@ export function HowPage() {
         </section>
       </div>
     </div>
+  );
+}
+
+/** [row key, hidden message survives, mark survives] — docs/WATERMARK.md §8 and FORMAT §1. */
+const SURVIVES = [
+  ['png', true, true],
+  ['jpeg', false, true],
+  ['webp', false, true],
+  ['resize', false, true],
+  ['both', false, true],
+  ['crop', false, false],
+  ['rotate', false, false],
+] as const;
+
+function Survives() {
+  const { t } = useI18n();
+  const cell = (ok: boolean) => (
+    <td class="mono">
+      <span class={`flag${ok ? '' : ' flag--on'}`}>
+        <Icon name={ok ? 'check' : 'cross'} size={14} />
+        {ok ? t('survive.yes') : t('survive.no')}
+      </span>
+    </td>
+  );
+  return (
+    <section class="survives" aria-labelledby="survives-h">
+      <h3 class="stamp" id="survives-h">
+        {t('survive.title')}
+      </h3>
+      <table class="ledger" data-testid="survives-table">
+        <thead>
+          <tr>
+            <th scope="col">{t('survive.change')}</th>
+            <th scope="col">{t('survive.stealth')}</th>
+            <th scope="col">{t('survive.mark')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {SURVIVES.map(([k, stealth, mark]) => (
+            <tr key={k}>
+              <th scope="row">{t(`survive.row.${k}` as 'survive.row.png')}</th>
+              {cell(stealth)}
+              {cell(mark)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p class="small muted">{t('survive.note')}</p>
+    </section>
   );
 }
 
