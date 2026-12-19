@@ -9,7 +9,7 @@
     "zip": "node scripts/zip.mjs",
     "icons": "node scripts/icons.mjs",
     "test": "vitest run --configLoader native",
-    "e2e": "playwright test",
+    "e2e": "node scripts/build.mjs && playwright test",
     "typecheck": "tsc --noEmit -p ."
   }
 }

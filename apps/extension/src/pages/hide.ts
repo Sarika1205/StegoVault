@@ -86,6 +86,13 @@ function renderEstimate(e: Estimate): void {
   riskAdvice.textContent = e.risk.advice;
 }
 
+/** "Fair. Add another word." without repeating the label when the feedback already says it. */
+function strengthLine(label: string, feedback: string): string {
+  const f = feedback.trim();
+  if (!f || f.replace(/\.$/, '').toLowerCase() === label.toLowerCase()) return `${label}.`;
+  return `${label}. ${f}`;
+}
+
 let strengthSeq = 0;
 async function refreshStrength(): Promise<void> {
   const seq = ++strengthSeq;
@@ -94,7 +101,7 @@ async function refreshStrength(): Promise<void> {
   strength = s;
   strengthBar.dataset.score = password.value ? String(s.score) : '';
   strengthText.textContent = password.value
-    ? `${t(`strength${s.score}` as MessageKey)}. ${s.feedback}`
+    ? strengthLine(t(`strength${s.score}` as MessageKey), s.feedback)
     : '';
   refreshConfirm();
 }

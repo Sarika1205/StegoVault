@@ -216,7 +216,7 @@ export function passwordStrength(pw: string): PasswordStrength {
       ? 'Too easy to guess. Try four or more unrelated words.'
       : clamped < 3
         ? 'Acceptable. A longer passphrase would be stronger.'
-        : 'Strong.';
+        : 'Long passphrases like this are hard to guess.';
   return { score: clamped, blocked: clamped < 2, feedback };
 }
 

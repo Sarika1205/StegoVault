@@ -69,6 +69,10 @@ body.popup {
   outline-offset: 2px;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .visually-hidden {
   position: absolute !important;
   inline-size: 1px;
@@ -570,4 +574,9 @@ progress::-moz-progress-bar {
 .actions li:last-child {
   text-align: center;
   padding-block-start: 0.25rem;
+}
+.lead {
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  line-height: 1.4;
 }
