@@ -71,19 +71,19 @@ Details, data flow and trust boundaries: [docs/ARCHITECTURE.md](docs/ARCHITECTUR
 
 12 MP cover (4000 × 3000), incompressible payloads, mid-range Windows laptop.
 
-| Payload | TypeScript embed (excl. scrypt) | Python embed (total) |
+| Payload | TypeScript embed + extract (excl. scrypt) | Python embed (total) |
 |---|---|---|
-| 1 KB / 1 KiB | 53 ms | 0.42 s |
-| 100 KB (TS) / 64 KiB (Py) | 476 ms | 0.86 s |
-| 1 MB / 1 MiB (about 47% fill) | 3555 ms | 5.5 s |
+| 1 KB / 1 KiB | 56 ms | 0.42 s |
+| 100 KB (TS) / 64 KiB (Py) | 591 ms | 0.86 s |
+| 1 MB / 1 MiB (about 47% fill) | 2475 ms (1604 embed + 870 extract) | 5.5 s |
 
-scrypt (N = 2^17) adds about 1.4 s in the browser. Python timings vary with machine
-load; reproduce with `python python/tools/bench.py` and
+scrypt (N = 2^17) adds about 1.4 s per password in the browser, by design. Timings vary
+with machine load; reproduce with `python python/tools/bench.py` and
 `npm run bench -w @stegovault/core`.
 
-<!-- TODO(lead): update the next sentence and table when the high-fill optimisation lands. -->
-At 12 MP and about 47% fill, embedding currently **exceeds the 3-second budget**. An
-optimisation is in progress.
+The 12 MP encode + decode budget of 3 s is met for all payloads up to 47% fill
+**excluding** the deliberate password-hashing cost; including scrypt, a full
+hide + reveal of 1 MB in a 12 MP image takes about 5.3 s.
 
 ## Will it survive being sent?
 
