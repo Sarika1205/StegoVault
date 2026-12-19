@@ -37,7 +37,16 @@ export type { StegoErrorCode } from './errors.js';
 export * as internals from './internals.js';
 
 // ---- steganalysis and robust watermark ----
-// These live in src/analysis/ and src/watermark/ (owned by another workstream). When those
-// directories exist, enable:
-//   export * from './analysis/index.js';
-//   export * from './watermark/index.js';
+export { analyze, diffHeatmap, DEFAULT_ACCENT } from './analysis/index.js';
+export type { AnalysisReport, ChiSquareResult, RsResult } from './analysis/index.js';
+export {
+  watermarkEmbed,
+  watermarkDetect,
+  WatermarkError,
+  DEFAULT_STRENGTH,
+} from './watermark/index.js';
+export type {
+  WatermarkDetection,
+  WatermarkEmbedResult,
+  WatermarkErrorCode,
+} from './watermark/index.js';
