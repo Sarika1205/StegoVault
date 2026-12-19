@@ -10,9 +10,17 @@ export type { Payload, CompressMode } from './payload.js';
 export { embed, extract } from './stealth.js';
 export type { EmbedOptions, EmbedResult, ExtractOptions, EmbedStage, ExtractStage } from './stealth.js';
 
-export { capacity, payloadSize, estimatePsnr, riskLevel, estimateFill } from './capacity.js';
+export {
+  capacity,
+  payloadSize,
+  paddedPayloadSize,
+  estimatePsnr,
+  estimateFill,
+  riskLevel,
+} from './capacity.js';
 export type { RiskLevel } from './capacity.js';
 
+export { safeFileName } from './filename.js';
 export { passwordStrength } from './password.js';
 export type { PasswordStrength } from './password.js';
 

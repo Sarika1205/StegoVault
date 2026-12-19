@@ -1,10 +1,12 @@
 /** Image limits and slot layout (FORMAT.md §3, §5.1–§5.3, §7). */
 import { sha256 } from '@noble/hashes/sha2.js';
 import { StegoError } from './errors.js';
-import { PartialFisherYates, type Lane } from './pfy.js';
+import { PartialFisherYates } from './pfy.js';
 import { KeystreamPrng } from './prng.js';
 
-export type { Lane } from './pfy.js';
+/** Lanes 1 (even pixels) and 2 (odd pixels); lane 0 is reserved (revision 2). */
+export type Lane = 1 | 2;
+export const LANES: readonly Lane[] = [1, 2];
 
 export const MIN_SIDE = 16;
 export const MAX_PIXELS = 50_000_000;
@@ -17,19 +19,21 @@ export const HEADER_BITS = HEADER_CT_BYTES * 8;
 
 const utf8 = new TextEncoder();
 
-/** Throws IMAGE_TOO_SMALL / IMAGE_TOO_LARGE (or BAD_INPUT for non-integers). */
-export function validateDimensions(w: number, h: number): void {
+/**
+ * Throws IMAGE_TOO_SMALL / IMAGE_TOO_LARGE (or BAD_INPUT for non-integers). `maxPixels` may
+ * be lowered (e.g. 25 MP in browser builds) but never raised above 50 MP.
+ */
+export function validateDimensions(w: number, h: number, maxPixels: number = MAX_PIXELS): void {
   if (!Number.isSafeInteger(w) || !Number.isSafeInteger(h) || w < 0 || h < 0) {
     throw new StegoError('BAD_INPUT', 'Image dimensions must be non-negative integers.');
   }
   if (w < MIN_SIDE || h < MIN_SIDE) throw new StegoError('IMAGE_TOO_SMALL');
-  if (w * h > MAX_PIXELS) throw new StegoError('IMAGE_TOO_LARGE');
+  if (w * h > Math.min(maxPixels, MAX_PIXELS)) throw new StegoError('IMAGE_TOO_LARGE');
 }
 
 /** N_L: number of carrier slots in lane L. */
 export function laneSlots(w: number, h: number, lane: Lane): number {
   const px = w * h;
-  if (lane === 0) return 3 * px;
   if (lane === 1) return 3 * Math.ceil(px / 2);
   return 3 * Math.floor(px / 2);
 }
@@ -41,7 +45,6 @@ export function laneCapacity(w: number, h: number, lane: Lane): number {
 
 /** Lane slot n → global slot. */
 export function laneToGlobal(lane: Lane, n: number): number {
-  if (lane === 0) return n;
   return 6 * Math.floor(n / 3) + (n % 3) + (lane === 2 ? 3 : 0);
 }
 

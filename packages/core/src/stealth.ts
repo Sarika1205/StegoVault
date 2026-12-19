@@ -7,6 +7,7 @@ import {
   HEADER_BITS,
   HEADER_PLAIN_BYTES,
   laneCapacity,
+  LANES,
   laneSlots,
   publicPmKey,
   publicSlots,
@@ -17,7 +18,14 @@ import {
   validateDimensions,
   type Lane,
 } from './layout.js';
-import { decodePayload, encodePayload, type CompressMode, type Payload } from './payload.js';
+import {
+  decodePayload,
+  encodePayload,
+  paddedLength,
+  padPayload,
+  type CompressMode,
+  type Payload,
+} from './payload.js';
 import { keystreamBits } from './prng.js';
 
 export const VERSION = 0x02;
@@ -29,37 +37,48 @@ export type ExtractStage = 'kdf' | 'extract';
 export interface EmbedOptions {
   password: string;
   payload: Payload;
+  /** Deniable mode: a second message under a different password in the other lane. */
   decoy?: { password: string; payload: Payload };
   compress?: CompressMode;
-  /** 16 bytes; TESTS ONLY (vectors). */
-  salt?: Uint8Array;
-  /** TESTS ONLY; default random. */
+  /** 16 bytes. Vectors only — never wire to UI, CLI, URL, worker or extension messages. */
+  unsafeFixedSaltForTests?: Uint8Array;
+  /** 32 bytes. Vectors only: the chaff lane's master key (single-message mode). */
+  unsafeChaffMasterForTests?: Uint8Array;
+  /** Vectors only: the chaff payload bytes (length = the real padded payload length). */
+  unsafeChaffPayloadForTests?: Uint8Array;
+  /** Tests only; default uniformly random. */
   laneForReal?: 1 | 2;
+  /** Optional lower pixel limit (e.g. 25 MP in browsers). */
+  maxPixels?: number;
   onProgress?: (fraction: number, stage: EmbedStage) => void;
 }
 
 export interface EmbedResult {
   image: RgbaImage;
   changedSlots: number;
+  /** Salt bits + header/body bits of both lanes (chaff included). */
   bitsWritten: number;
   psnr: number;
+  /** bitsWritten / (3·W·H). */
   fill: number;
 }
 
-/** One message stream at the container level: exact payload bytes into a given lane. */
-export interface RawMessage {
-  password: string;
-  lane: Lane;
-  payload: Uint8Array;
-}
+/**
+ * One lane at the container level: exact (padded) payload bytes into a given lane, keyed
+ * either by a password (scrypt) or, for chaff, directly by a 32-byte master.
+ */
+export type RawMessage =
+  | { lane: Lane; payload: Uint8Array; password: string; master?: undefined }
+  | { lane: Lane; payload: Uint8Array; master: Uint8Array; password?: undefined };
 
 export interface ExtractOptions {
+  maxPixels?: number;
   onProgress?: (fraction: number, stage: ExtractStage) => void;
 }
 
-export function checkImage(img: RgbaImage): void {
+export function checkImage(img: RgbaImage, maxPixels?: number): void {
   if (img === null || typeof img !== 'object') throw new StegoError('BAD_INPUT', 'No image.');
-  validateDimensions(img.width, img.height);
+  validateDimensions(img.width, img.height, maxPixels);
   const d: unknown = img.data;
   if (!(d instanceof Uint8ClampedArray) && !(d instanceof Uint8Array)) {
     throw new StegoError('BAD_INPUT', 'Image data must be a byte array.');
@@ -141,33 +160,50 @@ export function measurePsnr(changedSlots: number, w: number, h: number): number 
   return 10 * Math.log10((255 * 255) / mse);
 }
 
-function samePassword(a: string, b: string): boolean {
-  return a.normalize('NFC') === b.normalize('NFC');
+/** Passwords are compared as UTF-8(NFC(password)) bytes (FORMAT.md §5.2). */
+export function samePassword(a: string, b: string): boolean {
+  const x = passwordBytes(a);
+  const y = passwordBytes(b);
+  try {
+    if (x.length !== y.length) return false;
+    let diff = 0;
+    for (let i = 0; i < x.length; i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+    return diff === 0;
+  } finally {
+    wipe(x, y);
+  }
 }
 
 /**
- * Embed exact payload container bytes (no payload encoding). Used by `embed` and by the
- * interop vectors. `messages` is either one message in lane 0 or two in lanes 1 and 2.
+ * Embed exact (already padded) payload container bytes into lanes 1 and 2. Used by `embed`
+ * and by the interop vectors. Exactly one message per lane.
  */
 export async function embedRaw(
   cover: RgbaImage,
   messages: RawMessage[],
   salt: Uint8Array,
   onProgress?: (fraction: number, stage: EmbedStage) => void,
+  maxPixels?: number,
 ): Promise<EmbedResult> {
-  checkImage(cover);
+  checkImage(cover, maxPixels);
   const { width: w, height: h } = cover;
   if (!(salt instanceof Uint8Array) || salt.length !== SALT_BYTES) {
     throw new StegoError('BAD_INPUT', 'Salt must be 16 bytes.');
   }
   const lanes = messages.map((m) => m.lane).sort();
-  const valid =
-    (lanes.length === 1 && lanes[0] === 0) ||
-    (lanes.length === 2 && lanes[0] === 1 && lanes[1] === 2);
-  if (!valid) throw new StegoError('BAD_INPUT', 'Use lane 0 alone or lanes 1 and 2 together.');
-  for (const m of messages) passwordBytes(m.password).fill(0); // validate early
-  const [m0, m1] = messages;
-  if (m0 && m1 && samePassword(m0.password, m1.password)) throw new StegoError('SAME_PASSWORD');
+  if (lanes.length !== 2 || lanes[0] !== 1 || lanes[1] !== 2) {
+    throw new StegoError('BAD_INPUT', 'Write exactly one message into each of lanes 1 and 2.');
+  }
+  for (const m of messages) {
+    if (m.password !== undefined) passwordBytes(m.password).fill(0); // validate early
+    else if (!(m.master instanceof Uint8Array) || m.master.length !== 32) {
+      throw new StegoError('BAD_INPUT', 'Chaff master must be 32 bytes.');
+    }
+  }
+  const [m0, m1] = messages as [RawMessage, RawMessage];
+  if (m0.password !== undefined && m1.password !== undefined && samePassword(m0.password, m1.password)) {
+    throw new StegoError('SAME_PASSWORD');
+  }
   for (const m of messages) {
     if (m.payload.length > laneCapacity(w, h, m.lane)) throw new StegoError('TOO_LARGE');
   }
@@ -182,14 +218,22 @@ export async function embedRaw(
   changed += writeBits(data, sPub, salt, saltDirs, SALT_BITS);
   bitsWritten += SALT_BITS;
 
-  const nMsg = messages.length;
-  for (let k = 0; k < nMsg; k++) {
+  const nKdf = messages.filter((m) => m.password !== undefined).length;
+  let kdfDone = 0;
+  for (let k = 0; k < messages.length; k++) {
     const m = messages[k] as RawMessage;
-    const master = await deriveMaster(m.password, salt, (f) => onProgress?.((k + f) / nMsg, 'kdf'));
+    let master: Uint8Array;
+    if (m.password !== undefined) {
+      const base = kdfDone;
+      master = await deriveMaster(m.password, salt, (f) => onProgress?.((base + f) / nKdf, 'kdf'));
+      kdfDone++;
+    } else {
+      master = m.master.slice();
+    }
     const keys = deriveLaneKeys(master, m.lane);
     wipe(master);
     try {
-      onProgress?.(k / nMsg, 'encrypt');
+      onProgress?.(k / 2, 'encrypt');
       const header = buildHeader(m.lane, m.payload.length + TAG_BYTES);
       const gk = await importGcmKey(keys.kEnc);
       const hdrCt = await gcmSeal(gk, NONCE_HEADER, headerAad(salt), header);
@@ -198,13 +242,13 @@ export async function embedRaw(
       stream.set(hdrCt, 0);
       stream.set(bodyCt, hdrCt.length);
       const nBits = stream.length * 8;
-      onProgress?.(k / nMsg, 'embed');
+      onProgress?.(k / 2, 'embed');
       const order = await SlotOrder.create(keys.kPerm, w, h, m.lane, sPub);
       const slots = await order.next(nBits);
       const dirs = await keystreamBits(keys.kPm, nBits);
       changed += writeBits(data, slots, stream, dirs, nBits);
       bitsWritten += nBits;
-      onProgress?.((k + 1) / nMsg, 'embed');
+      onProgress?.((k + 1) / 2, 'embed');
     } finally {
       wipeLaneKeys(keys);
     }
@@ -220,31 +264,70 @@ export async function embedRaw(
 }
 
 function randomBytes(n: number): Uint8Array {
-  return globalThis.crypto.getRandomValues(new Uint8Array(n));
+  const out = new Uint8Array(n);
+  // getRandomValues is limited to 65536 bytes per call.
+  for (let o = 0; o < n; o += 65536) {
+    globalThis.crypto.getRandomValues(out.subarray(o, Math.min(n, o + 65536)));
+  }
+  return out;
 }
 
-/** Encode payload(s) and embed them (lane 0, or lanes 1 + 2 in deniable mode). */
+/**
+ * Encode the payload(s), pad (§5.5) and embed into both lanes: real + chaff, or real +
+ * decoy in deniable mode.
+ */
 export async function embed(cover: RgbaImage, opts: EmbedOptions): Promise<EmbedResult> {
-  checkImage(cover);
+  checkImage(cover, opts.maxPixels);
+  const { width: w, height: h } = cover;
+  const cap = laneCapacity(w, h, 2);
   const compress = opts.compress ?? 'auto';
-  const salt = opts.salt ?? randomBytes(SALT_BYTES);
-  const real = encodePayload(opts.payload, compress);
-  if (!opts.decoy) {
-    return embedRaw(cover, [{ password: opts.password, lane: 0, payload: real }], salt, opts.onProgress);
+  const salt = opts.unsafeFixedSaltForTests ?? randomBytes(SALT_BYTES);
+  passwordBytes(opts.password).fill(0);
+  if (opts.decoy) {
+    passwordBytes(opts.decoy.password).fill(0);
+    if (samePassword(opts.password, opts.decoy.password)) throw new StegoError('SAME_PASSWORD');
   }
-  if (samePassword(opts.password, opts.decoy.password)) throw new StegoError('SAME_PASSWORD');
-  const decoy = encodePayload(opts.decoy.payload, compress);
-  const realLane: 1 | 2 = opts.laneForReal ?? (((randomBytes(1)[0] ?? 0) & 1) === 0 ? 1 : 2);
-  const decoyLane: 1 | 2 = realLane === 1 ? 2 : 1;
-  return embedRaw(
-    cover,
-    [
-      { password: opts.password, lane: realLane, payload: real },
-      { password: opts.decoy.password, lane: decoyLane, payload: decoy },
-    ],
-    salt,
-    opts.onProgress,
-  );
+  const real = encodePayload(opts.payload, compress);
+  if (real.length > cap) throw new StegoError('TOO_LARGE');
+  const realLane: Lane = opts.laneForReal ?? (((randomBytes(1)[0] ?? 0) & 1) === 0 ? 1 : 2);
+  const otherLane: Lane = realLane === 1 ? 2 : 1;
+
+  if (opts.decoy) {
+    const decoy = encodePayload(opts.decoy.payload, compress);
+    if (decoy.length > cap) throw new StegoError('TOO_LARGE');
+    const len = Math.max(paddedLength(real.length, cap), paddedLength(decoy.length, cap));
+    return embedRaw(
+      cover,
+      [
+        { password: opts.password, lane: realLane, payload: padPayload(real, len) },
+        { password: opts.decoy.password, lane: otherLane, payload: padPayload(decoy, len) },
+      ],
+      salt,
+      opts.onProgress,
+      opts.maxPixels,
+    );
+  }
+
+  const len = paddedLength(real.length, cap);
+  const chaffMaster = opts.unsafeChaffMasterForTests ?? randomBytes(32);
+  const chaffPayload = opts.unsafeChaffPayloadForTests ?? randomBytes(len);
+  if (chaffPayload.length !== len) {
+    throw new StegoError('BAD_INPUT', 'Chaff payload must have the padded payload length.');
+  }
+  try {
+    return await embedRaw(
+      cover,
+      [
+        { password: opts.password, lane: realLane, payload: padPayload(real, len) },
+        { master: chaffMaster, lane: otherLane, payload: chaffPayload },
+      ],
+      salt,
+      opts.onProgress,
+      opts.maxPixels,
+    );
+  } finally {
+    if (!opts.unsafeChaffMasterForTests) wipe(chaffMaster);
+  }
 }
 
 /** Read the 16-byte public salt from S_pub. */
@@ -263,13 +346,13 @@ export async function extractRaw(
   password: string,
   opts?: ExtractOptions,
 ): Promise<RawExtractResult> {
-  checkImage(img);
+  checkImage(img, opts?.maxPixels);
   const { width: w, height: h } = img;
   const salt = await readSalt(img);
   const master = await deriveMaster(password, salt, (f) => opts?.onProgress?.(f, 'kdf'));
   const sPub = await publicSlots(w, h);
   try {
-    for (const lane of [0, 1, 2] as const) {
+    for (const lane of LANES) {
       if (laneSlots(w, h, lane) - SALT_BITS < HEADER_BITS) continue;
       const keys = deriveLaneKeys(master, lane);
       try {

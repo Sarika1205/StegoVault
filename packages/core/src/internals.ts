@@ -25,9 +25,10 @@ export {
   MIN_SIDE,
   MAX_PIXELS,
   SALT_BITS,
+  LANES,
 } from './layout.js';
 export type { Lane } from './layout.js';
-export { encodePayload, decodePayload, inflateCapped } from './payload.js';
+export { encodePayload, decodePayload, inflateCapped, paddedLength, padPayload } from './payload.js';
 export {
   embedRaw,
   extractRaw,
@@ -35,6 +36,7 @@ export {
   buildHeader,
   parseHeader,
   measurePsnr,
+  samePassword,
 } from './stealth.js';
 export type { RawMessage, RawExtractResult } from './stealth.js';
 export { headerAad, bodyAad, gcmSeal, gcmOpen, importGcmKey, NONCE_HEADER, NONCE_BODY } from './aead.js';

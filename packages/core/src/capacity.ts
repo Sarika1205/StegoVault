@@ -1,37 +1,54 @@
 /** Capacity and cheap live estimates (no crypto). */
 import { HEADER_CT_BYTES, laneCapacity, SALT_BITS, TAG_BYTES, validateDimensions } from './layout.js';
-import { encodePayload, type CompressMode, type Payload } from './payload.js';
+import { encodePayload, paddedLength, type CompressMode, type Payload } from './payload.js';
 
-/** Max payload bytes per message (FORMAT.md §7). Deniable: the smaller lane (2). */
-export function capacity(width: number, height: number, deniable = false): number {
+/**
+ * Max payload bytes per message (FORMAT.md §7): capacity_bytes(2), the smaller lane, since
+ * both lanes are always written.
+ */
+export function capacity(width: number, height: number): number {
   validateDimensions(width, height);
-  return deniable ? laneCapacity(width, height, 2) : laneCapacity(width, height, 0);
+  return laneCapacity(width, height, 2);
 }
 
-/** Exact encoded payload size (container bytes) for this payload. */
+/**
+ * Encoded payload size in bytes *before* padding (this is what must be ≤ capacity).
+ * The bytes actually written are `paddedPayloadSize`.
+ */
 export async function payloadSize(payload: Payload, compress: CompressMode = 'auto'): Promise<number> {
   return encodePayload(payload, compress).length;
 }
 
-/** Bits written for one message of `payloadBytes`, including the salt. */
-export function streamBits(payloadBytes: number): number {
-  return SALT_BITS + 8 * (HEADER_CT_BYTES + payloadBytes + TAG_BYTES);
+/** Padded payload length per lane (§5.5) for an unpadded size, capped at capacity. */
+export function paddedPayloadSize(width: number, height: number, payloadBytes: number): number {
+  return paddedLength(payloadBytes, capacity(width, height));
+}
+
+/** Bits written for an image: salt + both lanes, each carrying `paddedBytes` of payload. */
+export function streamBits(paddedBytes: number): number {
+  return SALT_BITS + 2 * 8 * (HEADER_CT_BYTES + paddedBytes + TAG_BYTES);
+}
+
+function padForEstimate(width: number, height: number, payloadBytes: number): number {
+  const cap = laneCapacity(width, height, 2);
+  return paddedLength(Math.min(Math.max(0, payloadBytes), cap), Math.max(cap, 0));
 }
 
 /**
  * Expected PSNR (dB) over RGB samples: each written bit needs a ±1 change with probability
- * 1/2, so MSE ≈ (bits / 2) / (3·W·H).
+ * 1/2, so MSE ≈ (bits / 2) / (3·W·H). `payloadBytes` is the unpadded size; both lanes
+ * (real + chaff/decoy) are padded and counted.
  */
 export function estimatePsnr(width: number, height: number, payloadBytes: number): number {
   const samples = 3 * width * height;
   if (samples <= 0 || payloadBytes < 0) return Infinity;
-  const mse = streamBits(payloadBytes) / 2 / samples;
+  const mse = streamBits(padForEstimate(width, height, payloadBytes)) / 2 / samples;
   return 10 * Math.log10((255 * 255) / mse);
 }
 
-/** Fill fraction for a single message of `payloadBytes` (bitsWritten / 3·W·H). */
+/** Expected fill (bitsWritten / 3·W·H) for an unpadded payload of `payloadBytes`. */
 export function estimateFill(width: number, height: number, payloadBytes: number): number {
-  return streamBits(payloadBytes) / (3 * width * height);
+  return streamBits(padForEstimate(width, height, payloadBytes)) / (3 * width * height);
 }
 
 export type RiskLevel = 'low' | 'moderate' | 'high';

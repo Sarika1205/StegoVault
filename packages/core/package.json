@@ -18,5 +18,8 @@
     "@noble/hashes": "^2.5.1",
     "fast-png": "^8.0.0",
     "fflate": "^0.8.4"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8"
   }
 }

@@ -7,14 +7,15 @@
  * the emitted position needs no write-back. Two storage strategies give identical output:
  *  - sparse: Map of displaced entries (memory ∝ draws), good when few elements are taken;
  *  - dense:  Uint32Array storing value + 1 (0 = identity), good for large prefixes.
- * The sparse map is promoted to dense automatically once it grows large.
+ * The sparse map is promoted to dense once the number of draws exceeds N/8.
  */
 import type { KeystreamPrng } from './prng.js';
 
-/** Lane slot → global slot mapping (FORMAT.md §5.2). */
-export type Lane = 0 | 1 | 2;
+/** Element → global slot mapping: 0 = identity (S_pub), 1/2 = lanes (FORMAT.md §5.2). */
+export type SlotMap = 0 | 1 | 2;
 
-const SPARSE_LIMIT_MIN = 1 << 16;
+/** Stay sparse until draws exceed N/8 (FORMAT.md §8 memory bound), but never below this. */
+const SPARSE_LIMIT_MIN = 1 << 12;
 
 export class PartialFisherYates {
   private i = 0;
@@ -29,7 +30,7 @@ export class PartialFisherYates {
   ) {
     if (!Number.isInteger(n) || n < 1 || n > 0xffffffff) throw new RangeError('bad PFY size');
     this.sparseLimit =
-      strategy === 'sparse' ? Infinity : Math.max(SPARSE_LIMIT_MIN, Math.floor(n / 64));
+      strategy === 'sparse' ? Infinity : Math.max(SPARSE_LIMIT_MIN, Math.floor(n / 8));
     if (strategy === 'dense') this.promote();
   }
 
@@ -64,7 +65,7 @@ export class PartialFisherYates {
     out: Uint32Array,
     offset: number,
     count: number,
-    lane: Lane,
+    lane: SlotMap,
     skip: ReadonlySet<number> | null,
   ): number {
     const prng = this.prng;
@@ -73,7 +74,7 @@ export class PartialFisherYates {
     let w = 0;
     const laneAdd = lane === 2 ? 3 : 0;
     while (w < count && i < n) {
-      if (this.sparse !== null && this.sparse.size > this.sparseLimit) {
+      if (this.sparse !== null && i > this.sparseLimit) {
         this.i = i;
         this.promote();
       }
@@ -108,7 +109,7 @@ export class PartialFisherYates {
   /** Async convenience: exactly `count` elements (throws if N is exhausted first). */
   async take(
     count: number,
-    lane: Lane = 0,
+    lane: SlotMap = 0,
     skip: ReadonlySet<number> | null = null,
   ): Promise<Uint32Array> {
     const out = new Uint32Array(count);

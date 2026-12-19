@@ -1,7 +1,14 @@
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { StegoError } from '../src/errors.js';
-import { decodePayload, encodePayload, inflateCapped, type Payload } from '../src/payload.js';
+import {
+  decodePayload,
+  encodePayload,
+  inflateCapped,
+  paddedLength,
+  padPayload,
+  type Payload,
+} from '../src/payload.js';
 
 describe('payload container', () => {
   const cases: Payload[] = [
@@ -14,12 +21,28 @@ describe('payload container', () => {
     { kind: 'file', name: '', mime: '', bytes: new Uint8Array(0) },
   ];
 
-  it('roundtrips with auto and never', () => {
+  it('roundtrips with auto and never, padded and unpadded', () => {
     for (const p of cases) {
       for (const mode of ['auto', 'never'] as const) {
-        expect(decodePayload(encodePayload(p, mode))).toEqual(p);
+        const enc = encodePayload(p, mode);
+        expect(decodePayload(enc)).toEqual(p);
+        expect(decodePayload(padPayload(enc, paddedLength(enc.length, 1 << 20)))).toEqual(p);
       }
     }
+  });
+
+  it('pad(u) = max(256, ceil(u/256)*256) capped at capacity', () => {
+    expect(paddedLength(0, 10_000)).toBe(256);
+    expect(paddedLength(256, 10_000)).toBe(256);
+    expect(paddedLength(257, 10_000)).toBe(512);
+    expect(paddedLength(9_999, 10_000)).toBe(10_000);
+    expect(paddedLength(10, 100)).toBe(100);
+  });
+
+  it('rejects non-zero padding', () => {
+    const enc = padPayload(encodePayload({ kind: 'text', text: 'hi' }), 256);
+    enc[255] = 1;
+    expect(() => decodePayload(enc)).toThrow(StegoError);
   });
 
   it('auto compresses only when smaller', () => {
@@ -28,42 +51,46 @@ describe('payload container', () => {
     expect(rep.length).toBeLessThan(100);
     const tiny = encodePayload({ kind: 'text', text: 'hi' }, 'auto');
     expect(tiny[1]).toBe(0);
-    expect(Array.from(tiny)).toEqual([1, 0, 0, 0, 0, 2, 0x68, 0x69]);
+    expect(Array.from(tiny)).toEqual([1, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0x68, 0x69]);
   });
 
   it('file layout is exact', () => {
     const b = encodePayload({ kind: 'file', name: 'a', mime: 'b/c', bytes: new Uint8Array([9]) }, 'never');
-    expect(Array.from(b)).toEqual([2, 0, 0, 0, 0, 1, 0, 1, 0x61, 0, 3, 0x62, 0x2f, 0x63, 9]);
+    expect(Array.from(b)).toEqual([2, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0x61, 0, 3, 0x62, 0x2f, 0x63, 9]);
   });
 
   it('decodes deflate produced by zlib (as Python would)', () => {
     const data = new TextEncoder().encode('zlib '.repeat(200));
     const z = deflateRawSync(data, { level: 9 });
-    const buf = new Uint8Array(6 + z.length);
+    const buf = new Uint8Array(10 + z.length + 40); // + zero padding
     buf[0] = 1;
     buf[1] = 1;
     new DataView(buf.buffer).setUint32(2, data.length);
-    buf.set(z, 6);
+    new DataView(buf.buffer).setUint32(6, z.length);
+    buf.set(z, 10);
     expect(decodePayload(buf)).toEqual({ kind: 'text', text: 'zlib '.repeat(200) });
   });
 
   it('rejects malformed containers with StegoError', () => {
     const good = encodePayload({ kind: 'text', text: 'a'.repeat(1000) }, 'auto');
+    const u32 = (v: number) => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
+    const body = good.subarray(10);
     const bad: Uint8Array[] = [
       new Uint8Array(0),
-      new Uint8Array([1, 0, 0, 0, 0]),
-      new Uint8Array([3, 0, 0, 0, 0, 0]), // kind
-      new Uint8Array([1, 2, 0, 0, 0, 0]), // flags
-      new Uint8Array([1, 0, 0, 0, 0, 5, 1]), // length mismatch
-      new Uint8Array([1, 0, 0x04, 0, 0, 1]), // > 64 MiB
-      new Uint8Array([1, 0, 0, 0, 0, 1, 0xff]), // invalid UTF-8
-      new Uint8Array([2, 0, 0, 0, 0, 0, 0]), // truncated name len
-      new Uint8Array([2, 0, 0, 0, 0, 0, 1, 0, 0x61, 0, 0x80]), // mime len > 127
-      new Uint8Array([2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0xc3]), // non-ASCII mime
-      Uint8Array.from([...good.subarray(0, 2), 0, 0, 0x03, 0xe7, ...good.subarray(6)]), // declared 999
-      Uint8Array.from([...good.subarray(0, 2), 0, 0, 0x03, 0xe9, ...good.subarray(6)]), // declared 1001
-      good.subarray(0, good.length - 3), // truncated deflate
-      new Uint8Array([1, 1, 0, 0, 0, 1, 0xff, 0xff]), // garbage deflate
+      new Uint8Array([1, 0, 0, 0, 0, 0, 0, 0, 0]), // 9 bytes
+      new Uint8Array([3, 0, 0, 0, 0, 0, 0, 0, 0, 0]), // kind
+      new Uint8Array([1, 2, 0, 0, 0, 0, 0, 0, 0, 0]), // flags
+      new Uint8Array([1, 0, 0, 0, 0, 5, 0, 0, 0, 1, 1]), // orig != stored (uncompressed)
+      new Uint8Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 2, 1]), // stored beyond end
+      new Uint8Array([1, 0, 0x04, 0, 0, 1, 0, 0, 0, 1, 1]), // > 64 MiB
+      new Uint8Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0xff]), // invalid UTF-8
+      new Uint8Array([2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), // truncated name len
+      new Uint8Array([2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0x61, 0, 0x80]), // mime len > 127
+      new Uint8Array([2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0xc3]), // non-ASCII mime
+      Uint8Array.from([1, 1, ...u32(999), ...u32(body.length), ...body]), // declared 999
+      Uint8Array.from([1, 1, ...u32(1001), ...u32(body.length), ...body]), // declared 1001
+      Uint8Array.from([1, 1, ...u32(1000), ...u32(body.length - 3), ...body.subarray(0, -3)]), // truncated
+      new Uint8Array([1, 1, 0, 0, 0, 1, 0, 0, 0, 2, 0xff, 0xff]), // garbage deflate
     ];
     for (const b of bad) {
       expect(() => decodePayload(b), Buffer.from(b).toString('hex')).toThrow(StegoError);

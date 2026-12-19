@@ -1,4 +1,4 @@
-/** Payload container (FORMAT.md §5.5). */
+/** Payload container (FORMAT.md §5.5, revision 2: stored length + zero padding). */
 import { deflateSync, Inflate } from 'fflate';
 import { StegoError } from './errors.js';
 
@@ -14,6 +14,22 @@ export const FLAG_DEFLATE = 0x01;
 export const MAX_DATA_BYTES = 64 * 1024 * 1024;
 export const MAX_NAME_BYTES = 255;
 export const MAX_MIME_BYTES = 127;
+export const FIXED_BYTES = 10;
+export const PAD_BLOCK = 256;
+
+/** pad(u) = max(256, ceil(u/256)·256), capped at `cap` (u itself must be ≤ cap). */
+export function paddedLength(u: number, cap: number): number {
+  const p = Math.max(PAD_BLOCK, Math.ceil(u / PAD_BLOCK) * PAD_BLOCK);
+  return Math.min(p, cap);
+}
+
+/** Zero-pad an unpadded container to `length` bytes. */
+export function padPayload(unpadded: Uint8Array, length: number): Uint8Array {
+  if (length < unpadded.length) throw new StegoError('TOO_LARGE');
+  const out = new Uint8Array(length);
+  out.set(unpadded, 0);
+  return out;
+}
 
 const utf8 = new TextEncoder();
 const utf8Strict = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
@@ -27,7 +43,7 @@ function isAscii(b: Uint8Array): boolean {
   return true;
 }
 
-/** Serialise a payload. Text is UTF-8 encoded as is (no normalisation). */
+/** Serialise a payload *without* padding. Text is UTF-8 encoded as is (no normalisation). */
 export function encodePayload(payload: Payload, compress: CompressMode = 'auto'): Uint8Array {
   let data: Uint8Array;
   let meta = new Uint8Array(0);
@@ -64,12 +80,14 @@ export function encodePayload(payload: Payload, compress: CompressMode = 'auto')
       body = z;
     }
   }
-  const out = new Uint8Array(6 + meta.length + body.length);
+  const out = new Uint8Array(FIXED_BYTES + meta.length + body.length);
   out[0] = kind;
   out[1] = flags;
-  new DataView(out.buffer).setUint32(2, data.length);
-  out.set(meta, 6);
-  out.set(body, 6 + meta.length);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(2, data.length);
+  dv.setUint32(6, body.length);
+  out.set(meta, FIXED_BYTES);
+  out.set(body, FIXED_BYTES + meta.length);
   return out;
 }
 
@@ -99,17 +117,19 @@ export function inflateCapped(input: Uint8Array, expected: number): Uint8Array {
   return out;
 }
 
-/** Parse a payload container; throws StegoError('BAD_INPUT') on any malformation. */
+/** Parse a (padded) payload container; throws StegoError('BAD_INPUT') on any malformation. */
 export function decodePayload(bytes: Uint8Array): Payload {
-  if (!(bytes instanceof Uint8Array) || bytes.length < 6) throw bad('Payload too short.');
+  if (!(bytes instanceof Uint8Array) || bytes.length < FIXED_BYTES) throw bad('Payload too short.');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const kind = bytes[0];
   const flags = bytes[1] ?? 0;
   const origLen = view.getUint32(2);
+  const storedLen = view.getUint32(6);
   if (kind !== KIND_TEXT && kind !== KIND_FILE) throw bad('Unknown payload kind.');
   if ((flags & ~FLAG_DEFLATE) !== 0) throw bad('Unknown payload flags.');
   if (origLen > MAX_DATA_BYTES) throw bad('Declared length too large.');
-  let off = 6;
+  if (storedLen > bytes.length) throw bad('Stored length too large.');
+  let off = FIXED_BYTES;
   let name = '';
   let mime = '';
   try {
@@ -129,7 +149,11 @@ export function decodePayload(bytes: Uint8Array): Payload {
       mime = utf8Strict.decode(mimeBytes);
       off += mimeLen;
     }
-    const raw = bytes.subarray(off);
+    if (off + storedLen > bytes.length) throw bad('Stored length exceeds payload.');
+    const raw = bytes.subarray(off, off + storedLen);
+    for (let i = off + storedLen; i < bytes.length; i++) {
+      if (bytes[i] !== 0) throw bad('Non-zero padding.');
+    }
     let data: Uint8Array;
     if (flags & FLAG_DEFLATE) {
       data = inflateCapped(raw, origLen);
