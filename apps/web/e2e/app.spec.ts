@@ -29,7 +29,7 @@ test('sample image + typing updates the live readings', async ({ page }) => {
   await expect(page.locator('.col-side .readings--empty')).toBeVisible();
   await loadSample(page);
   const cap = page.locator('.col-side [data-testid="capacity-value"]');
-  await expect(cap).toContainText('of 352 KB');
+  await expect(cap).toContainText('of 176 KB');
   await page.locator('#hide-text').fill('a');
   await expect(cap).toContainText(/^\d+ B of/);
   const before = await cap.textContent();

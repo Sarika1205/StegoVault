@@ -185,7 +185,7 @@ def run_matrix(n_covers: int, strength: float, fpr_runs: int) -> None:
     for name, _, scope in ATTACKS:
         r = results[name]
         ok = sum(1 for x in r if x[0])
-        okv = sum(1 for x, v in zip(r, verified_flags) if x[0] and v)
+        okv = sum(1 for x, v in zip(r, verified_flags, strict=True) if x[0] and v)
         rhos = np.asarray([x[1] for x in r])
         print(
             f"| {name} | {'yes' if scope else 'no'} | {ok}/{len(r)} ({100.0 * ok / len(r):.0f}%) "
