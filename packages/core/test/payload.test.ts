@@ -126,3 +126,34 @@ describe('payload container', () => {
     ).toThrow(StegoError);
   });
 });
+
+describe('payload rules shared with Python', () => {
+  it('rejects trailing input after the deflate stream', () => {
+    const data = new TextEncoder().encode('trail '.repeat(100));
+    const z = deflateRawSync(data);
+    const mk = (body: Uint8Array) => {
+      const b = new Uint8Array(10 + body.length);
+      b[0] = 1;
+      b[1] = 1;
+      new DataView(b.buffer).setUint32(2, data.length);
+      new DataView(b.buffer).setUint32(6, body.length);
+      b.set(body, 10);
+      return b;
+    };
+    expect(decodePayload(mk(z))).toEqual({ kind: 'text', text: 'trail '.repeat(100) });
+    expect(() => decodePayload(mk(Uint8Array.from([...z, 0])))).toThrow(StegoError);
+  });
+
+  it('mime must be printable ASCII; names and text must be well-formed', () => {
+    const f = (name: string, mime: string) => () =>
+      encodePayload({ kind: 'file', name, mime, bytes: new Uint8Array(1) });
+    expect(f('a', 'text/plain')).not.toThrow();
+    expect(f('a', 'text/\tplain')).toThrow(StegoError);
+    expect(f('a', 'text/\u007f')).toThrow(StegoError);
+    expect(f('bad\ud800', 'a/b')).toThrow(StegoError);
+    expect(() => encodePayload({ kind: 'text', text: 'x\udc00' })).toThrow(StegoError);
+    expect(() =>
+      decodePayload(new Uint8Array([2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0x09])),
+    ).toThrow(StegoError);
+  });
+});

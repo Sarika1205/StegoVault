@@ -61,3 +61,11 @@ describe('kdf', () => {
     await expect(deriveMaster('pw', new Uint8Array(15))).rejects.toThrow(StegoError);
   });
 });
+
+describe('password validation', () => {
+  it('rejects lone surrogates', () => {
+    expect(() => passwordBytes('ab\ud800c')).toThrow(StegoError);
+    expect(() => passwordBytes('\udfff')).toThrow(StegoError);
+    expect(passwordBytes('😀').length).toBe(4);
+  });
+});

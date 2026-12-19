@@ -37,9 +37,20 @@ function bad(msg: string): StegoError {
   return new StegoError('BAD_INPUT', msg);
 }
 
-function isAscii(b: Uint8Array): boolean {
-  for (let i = 0; i < b.length; i++) if ((b[i] ?? 0) > 0x7f) return false;
+/** Printable ASCII 0x20–0x7E only. */
+function isPrintableAscii(b: Uint8Array): boolean {
+  for (let i = 0; i < b.length; i++) {
+    const c = b[i] ?? 0;
+    if (c < 0x20 || c > 0x7e) return false;
+  }
   return true;
+}
+
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+/** True if the string has no lone surrogates (i.e. encodes to UTF-8 without replacement). */
+export function isWellFormed(s: string): boolean {
+  return !LONE_SURROGATE.test(s);
 }
 
 /** Serialise a payload *without* padding. Text is UTF-8 encoded as is (no normalisation). */
@@ -48,17 +59,22 @@ export function encodePayload(payload: Payload, compress: CompressMode = 'auto')
   let meta = new Uint8Array(0);
   let kind: number;
   if (payload.kind === 'text') {
-    if (typeof payload.text !== 'string') throw bad('Text payload must be a string.');
+    if (typeof payload.text !== 'string' || !isWellFormed(payload.text)) {
+      throw bad('Text payload must be well-formed Unicode text.');
+    }
     kind = KIND_TEXT;
     data = utf8.encode(payload.text);
   } else if (payload.kind === 'file') {
     if (!(payload.bytes instanceof Uint8Array)) throw bad('File payload must be bytes.');
     kind = KIND_FILE;
     data = payload.bytes;
+    if (typeof payload.name !== 'string' || !isWellFormed(payload.name))
+      throw bad('Invalid file name.');
+    if (typeof payload.mime !== 'string') throw bad('Invalid MIME type.');
     const name = utf8.encode(payload.name);
     const mime = utf8.encode(payload.mime);
     if (name.length > MAX_NAME_BYTES) throw bad('File name is longer than 255 bytes.');
-    if (mime.length > MAX_MIME_BYTES || !isAscii(mime)) throw bad('Invalid MIME type.');
+    if (mime.length > MAX_MIME_BYTES || !isPrintableAscii(mime)) throw bad('Invalid MIME type.');
     meta = new Uint8Array(4 + name.length + mime.length);
     const mv = new DataView(meta.buffer);
     mv.setUint16(0, name.length);
@@ -90,8 +106,25 @@ export function encodePayload(payload: Payload, compress: CompressMode = 'auto')
   return out;
 }
 
-/** Inflate raw deflate with a hard output cap; rejects if output length ≠ expected. */
+/**
+ * Inflate raw deflate with a hard output cap (expected + 1); rejects if the output length ≠
+ * expected or if the deflate stream does not end exactly at the last input byte.
+ */
 export function inflateCapped(input: Uint8Array, expected: number): Uint8Array {
+  const out = inflateRaw(input, expected);
+  // Leftover input check: a stream ending exactly at the last byte cannot be decoded without
+  // that byte (its final block's last bits live there), so a one-byte-shorter input must fail.
+  let shorterOk = true;
+  try {
+    inflateRaw(input.subarray(0, input.length - 1), expected);
+  } catch {
+    shorterOk = false;
+  }
+  if (shorterOk) throw bad('Trailing data after the deflate stream.');
+  return out;
+}
+
+function inflateRaw(input: Uint8Array, expected: number): Uint8Array {
   const out = new Uint8Array(expected);
   let written = 0;
   let ended = false;
@@ -144,7 +177,7 @@ export function decodePayload(bytes: Uint8Array): Payload {
       off += 2;
       if (mimeLen > MAX_MIME_BYTES || off + mimeLen > bytes.length) throw bad('Bad MIME length.');
       const mimeBytes = bytes.subarray(off, off + mimeLen);
-      if (!isAscii(mimeBytes)) throw bad('MIME type is not ASCII.');
+      if (!isPrintableAscii(mimeBytes)) throw bad('MIME type is not printable ASCII.');
       mime = utf8Strict.decode(mimeBytes);
       off += mimeLen;
     }

@@ -231,6 +231,7 @@ export async function embedRaw(
   changed += writeBits(data, sPub, salt, saltDirs, SALT_BITS);
   bitsWritten += SALT_BITS;
 
+  messages = [...messages].sort((a, b) => a.lane - b.lane); // write order: salt, lane 1, lane 2
   const nKdf = messages.filter((m) => m.password !== undefined).length;
   let kdfDone = 0;
   for (let k = 0; k < messages.length; k++) {
@@ -366,7 +367,9 @@ export async function extractRaw(
   const sPub = await publicSlots(w, h);
   try {
     for (const lane of LANES) {
-      if (laneSlots(w, h, lane) - SALT_BITS < HEADER_BITS) continue;
+      // Skip a lane whose capacity_bytes(L) is negative (it cannot hold a header).
+      if (Math.floor((laneSlots(w, h, lane) - SALT_BITS) / 8) - HEADER_BITS / 8 - TAG_BYTES < 0)
+        continue;
       const keys = deriveLaneKeys(master, lane);
       try {
         const order = await SlotOrder.create(keys.kPerm, w, h, lane, sPub);

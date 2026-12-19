@@ -3,6 +3,7 @@ import { scryptAsync } from '@noble/hashes/scrypt.js';
 import { hkdf } from '@noble/hashes/hkdf.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { StegoError } from './errors.js';
+import { isWellFormed } from './payload.js';
 
 export const SCRYPT_N = 1 << 17;
 export const SCRYPT_R = 8;
@@ -15,7 +16,9 @@ const utf8 = new TextEncoder();
 
 /** UTF-8(NFC(password)); throws BAD_INPUT unless 1 ≤ length ≤ 1024 bytes. Caller wipes. */
 export function passwordBytes(password: string): Uint8Array {
-  if (typeof password !== 'string') throw new StegoError('BAD_INPUT', 'Password must be text.');
+  if (typeof password !== 'string' || !isWellFormed(password)) {
+    throw new StegoError('BAD_INPUT', 'Password must be well-formed text.');
+  }
   const p = utf8.encode(password.normalize('NFC'));
   if (p.length < 1 || p.length > MAX_PASSWORD_BYTES) {
     p.fill(0);
