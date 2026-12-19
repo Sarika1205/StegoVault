@@ -1,0 +1,4 @@
+# Changes to the format, crypto, and the release pipeline need the maintainer's review.
+*                     @Sarika1205
+/docs/FORMAT.md       @Sarika1205
+/.github/workflows/   @Sarika1205
