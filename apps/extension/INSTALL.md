@@ -48,9 +48,7 @@ extension's details page) or **drop the file instead**.
 
 ## Development notes
 
-- `src/engine/index.ts` is the only place the core is imported. It currently wires in
-  `stub-core.ts`, a fake engine (a banner says so in every page). To use the real core change
-  one line: `import * as impl from './stub-core';` → `import * as impl from '@stegovault/core';`.
+- `src/engine/index.ts` is the only place the extension imports `@stegovault/core`.
 - `npm test -w @stegovault/extension` runs the Vitest unit tests; `npm run e2e -w
   @stegovault/extension` builds and runs Playwright against the unpacked Chrome build (needs
   `npx playwright install chromium`).

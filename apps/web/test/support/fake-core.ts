@@ -1,25 +1,15 @@
 /**
- * ============================================================================
- *  STUB — NOT THE REAL STEGOVAULT CORE. NOT SECURE. DO NOT SHIP.
- * ============================================================================
+ * Test double for @stegovault/core, used only by the web app's unit tests
+ * (test/client.test.ts) to exercise the worker handler and EngineClient quickly
+ * without scrypt's deliberate cost.
  *
- * A stand-in for @stegovault/core so the web app can be built and tested while
- * the real core is written in parallel. It implements the same API surface
- * (docs/API.md) with plausible behaviour:
- *
- *  - capacity / estimatePsnr / riskLevel use the real formulas (FORMAT §7).
- *  - embed really flips LSBs with ±1 (LSB matching) at keyed pseudo-random
- *    slots, so the before/after slider and the heatmap show genuine changes,
- *    and extract really reads the message back. But the "encryption" is a
- *    toy XOR keystream from SHA-256(password): it is not format v2.
- *  - decodePng throws UNSUPPORTED_FORMAT so the worker falls back to the
- *    browser decoder; encodePng writes valid but uncompressed PNGs.
- *  - analyze computes a real chi-square and RS estimate, but simply.
- *
- * Swap: in ./worker.ts, replace the `import * as core from './stub-core'` line
- * with `import * as core from '@stegovault/core'`.
+ * It lives under test/ and is never imported by application code, so it is not
+ * part of any build. It implements the docs/API.md surface with simplified
+ * behaviour: capacity / PSNR / risk use the real formulas, embedding really
+ * flips LSBs, but the "encryption" is a toy XOR keystream. It is NOT secure and
+ * must never be wired into the app; the real worker imports @stegovault/core.
  */
-/* eslint-disable @typescript-eslint/no-non-null-assertion -- typed-array indexing under noUncheckedIndexedAccess; temporary stub */
+/* eslint-disable @typescript-eslint/no-non-null-assertion -- typed-array indexing under noUncheckedIndexedAccess; test double */
 import type {
   AnalysisReport,
   EmbedOptions,
@@ -30,7 +20,7 @@ import type {
   RgbaImage,
   RiskLevel,
   StegoErrorCode,
-} from './types';
+} from '../../src/engine/types';
 
 export const IS_STUB = true;
 

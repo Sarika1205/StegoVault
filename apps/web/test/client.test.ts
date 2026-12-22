@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EngineClient, EngineError, type WorkerLike } from '../src/engine/client';
 import { createHandler } from '../src/engine/handler';
-import * as stub from '../src/engine/stub-core';
+import * as stub from './support/fake-core';
 import type { FromWorker, RgbaImage, ToWorker } from '../src/engine/types';
 
 /** An in-process "worker" that runs the real handler with the stub core. */
